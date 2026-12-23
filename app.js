@@ -87,7 +87,7 @@
         document.body.appendChild(a); a.click(); a.remove();
       } }, 'Exportar backup'),
       h('button', { class: 'sm ghost', onclick: () => fileIn.click() }, 'Importar backup'), fileIn,
-      h('span', { class: 'sm-t mut' }, D.isMemoryOnly() ? '⚠ Armazenamento local indisponível: os dados somem ao fechar.' : 'Dados salvos neste aparelho/navegador.')));
+      h('span', { class: 'sm-t mut' }, D.isMemoryOnly() ? '⚠ Armazenamento local indisponível: os dados somem ao fechar.' : 'Dados salvos neste aparelho/navegador. ', h('a', { href: 'privacidade.html' }, 'Privacidade e termos'))));
   }
 
   window.addEventListener('hashchange', render);

@@ -122,6 +122,7 @@
             h('button', { class: 'sm pri', onclick: () => confirmBox('Renovar ' + l.cliente + ' no plano ' + sel.value + '?', 'Renovar', () => tentar(async () => { await rpc('admin_renovar', { p_id: l.id, p_plano: sel.value }); await carregar(); toast('Renovado.'); })) }, 'Renovar'),
             h('a', { class: 'zap sm', style: { marginLeft: 0 }, target: '_blank', rel: 'noopener', href: zap(l.telefone, 'Olá, ' + l.cliente + '! Seu acesso ao VôleiTime ' + (vencida ? 'venceu' : 'vence') + ' em ' + data(l.expira_em) + '. Vamos renovar?') }, 'WhatsApp'),
             l.aparelhos ? acao('Liberar aparelhos', 'Liberar os aparelhos de ' + l.cliente + '?', () => rpc('admin_liberar_aparelhos', { p_id: l.id })) : null,
+            acao('Excluir', 'Excluir ' + l.cliente + ' e todos os dados dele, inclusive o cofrinho na nuvem? Não dá para desfazer.', () => rpc('admin_excluir', { p_id: l.id }), 'sm dng'),
             vencida ? null : acao('Cancelar acesso', 'Cancelar o acesso de ' + l.cliente + ' agora?', () => rpc('admin_cancelar', { p_id: l.id }), 'sm dng'))));
       });
     }

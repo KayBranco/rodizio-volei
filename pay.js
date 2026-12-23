@@ -9,7 +9,8 @@
   const vazio = () => ({ tabela: [[1, 800], [4, 3000], [8, 5000]], alunos: {}, meses: {} });
   function ler() { try { return Object.assign(vazio(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { return vazio(); } }
   let db = ler();
-  function salvar() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Não consegui salvar neste aparelho.', true); } }
+  function salvar() { try { localStorage.setItem(KEY, JSON.stringify(db)); if (RV.cofrinhoMudou) RV.cofrinhoMudou(); } catch (e) { toast('Não consegui salvar neste aparelho.', true); } }
+  RV.cofrinhoRecarregar = () => { db = ler(); };
   const M = k => db.meses[k] || (db.meses[k] = { tabela: db.tabela.map(p => p.slice()), datas: {}, extra: {}, manual: {}, pago: {} });
   const brl = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const chave = n => n.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
@@ -228,6 +229,7 @@
     el.appendChild(h('div', { class: 'row', style: { marginTop: '14px' } },
       btn('Backup do cofrinho', () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' })), download: 'cofrinho-' + hoje() + '.json' }); document.body.appendChild(a); a.click(); a.remove(); }),
       btn('Restaurar', () => arq.click()), arq));
+    if (RV.cartaoNuvem) el.appendChild(RV.cartaoNuvem());
   };
   RV.calcular = calcular; RV.detalhe = detalhe; RV.resolver = resolver;
 })();

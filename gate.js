@@ -23,8 +23,10 @@
   const cor = dias => FAIXAS.find(f => dias <= f[0])[1];
   const ler = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const gravar = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* sem armazenamento */ } };
-  // vale offline até vencer; atrasar o relógio do aparelho invalida
-  const valido = s => !!s.expira && Date.now() < Date.parse(s.expira) && Date.now() > (s.visto || 0) - 36e5;
+  // sem internet, vale por até 14 dias desde a última confirmação no servidor; atrasar o relógio invalida
+  const SEM_CONFIRMAR = 14 * 864e5;
+  const noPrazo = s => !!s.expira && Date.now() < Date.parse(s.expira) && Date.now() > (s.visto || 0) - 36e5;
+  const valido = s => noPrazo(s) && (!s.confirmado || Date.now() - s.confirmado < SEM_CONFIRMAR);
 
   function aparelho() {
     let id = localStorage.getItem('rv-aparelho');
@@ -47,14 +49,24 @@
     conferido = true;
     consultar(s.codigo).then(resposta => {
       const expira = resposta === 'limite' ? null : resposta;
-      gravar({ codigo: s.codigo, expira, visto: Date.now() });
+      gravar({ codigo: s.codigo, expira, visto: Date.now(), confirmado: Date.now() });
       if (expira !== s.expira) RV.render(); // renovado ou cancelado
     }).catch(() => { /* sem internet: segue com a data salva */ });
   }
 
+  RV.acesso = () => ({ codigo: ler().codigo, aparelho: aparelho() });
+  RV.rpc = async (funcao, corpo) => {
+    const r = await fetch(URL_.replace(/validar$/, funcao), { method: 'POST', headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    const txt = await r.text(), json = txt ? JSON.parse(txt) : null;
+    if (!r.ok) throw new Error((json && json.message) || r.status);
+    return json;
+  };
+  // app reaberto depois de um tempo: confirma de novo
+  if (window.document) document.addEventListener('visibilitychange', () => { if (!document.hidden) { conferido = false; const s = ler(); if (valido(s)) revalidar(s); } });
+
   RV.bloqueio = function (app) {
     const s = ler();
-    if (valido(s)) { gravar(Object.assign(s, { visto: Math.max(Date.now(), s.visto || 0) })); revalidar(s); return false; }
+    if (valido(s)) { gravar(Object.assign(s, { visto: Math.max(Date.now(), s.visto || 0), confirmado: s.confirmado || Date.now() })); revalidar(s); return false; }
     const campo = h('input', { placeholder: 'Código de acesso', autocapitalize: 'characters', autocomplete: 'off' });
     campo.value = s.codigo || '';
     const entrar = h('button', { class: 'pri', onclick: async () => {
@@ -64,16 +76,17 @@
       try {
         const expira = await consultar(codigo);
         if (expira === 'limite') toast('Este código já está em uso no limite de aparelhos.', true);
-        else if (expira) { gravar({ codigo, expira, visto: Date.now() }); conferido = true; RV.render(); return; }
+        else if (expira) { gravar({ codigo, expira, visto: Date.now(), confirmado: Date.now() }); conferido = true; RV.render(); return; }
         else toast('Código inválido ou vencido.', true);
       } catch (e) { toast('Não consegui conferir. Verifique a internet.', true); }
       entrar.disabled = false;
     } }, 'Entrar');
     app.appendChild(h('div', { style: { maxWidth: '360px', margin: '15vh auto', display: 'grid', gap: '10px' } },
       h('h1', {}, 'VôleiTime'),
-      h('div', { class: 'mut' }, s.codigo ? 'Seu acesso venceu. Renove para continuar.' : 'Digite o código que você recebeu.'),
+      h('div', { class: 'mut' }, noPrazo(s) ? 'Conecte-se à internet e toque em Entrar para confirmar seu acesso.' : s.codigo ? 'Seu acesso venceu. Renove para continuar.' : 'Digite o código que você recebeu.'),
       campo, entrar,
       zap(s.codigo ? 'Estou com problemas com meu código de acesso ao VôleiTime. Pode me ajudar?' : 'Quero conseguir um código de acesso ao VôleiTime. Pode me ajudar?', 'zap'),
+      h('a', { class: 'sm-t', href: 'privacidade.html', style: { textAlign: 'center' } }, 'Privacidade e termos'),
       // quem venceu não perde os dados
       localStorage.getItem('rv-cofrinho') ? h('button', { class: 'sm ghost', onclick: () => {
         const a = h('a', { href: URL.createObjectURL(new Blob([localStorage.getItem('rv-cofrinho')], { type: 'application/json' })), download: 'cofrinho-backup.json' });

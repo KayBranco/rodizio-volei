@@ -27,7 +27,7 @@ Plataforma web para **treinar, jogar, gerenciar equipes e aprender** os sistemas
 O app (exceto o tutorial) abre com um código de acesso, validado no Supabase.
 
 - O código tem data de vencimento e limite de aparelhos.
-- Depois de validado, funciona sem internet até vencer.
+- Depois de validado, funciona sem internet até vencer, por no máximo 14 dias seguidos sem confirmar no servidor.
 - A tela inicial mostra a data de vencimento e um semáforo (toque ou clique na bolinha para ver a legenda):
 
 | Cor | Situação |
@@ -50,6 +50,14 @@ Configuração (uma vez):
 1. O SQL em `supabase/painel.sql` precisa estar aplicado no projeto do Supabase.
 2. Em **Authentication → Users**, crie o usuário administrador.
 3. No **SQL Editor**: `insert into public.admins select id from auth.users where email = 'SEU_EMAIL';`
+
+---
+
+## Cofrinho na nuvem e privacidade
+
+- Opcional, ligado pelo treinador na tela do cofrinho. Guarda até 60 cópias por licença (no máximo uma por dia, de até 500 KB cada).
+- O SQL está em `supabase/nuvem.sql`.
+- Política de privacidade e termos: `privacidade.html`.
 
 ---
 
