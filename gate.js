@@ -5,7 +5,7 @@
   const URL_ = 'https://xnvhbmoywdpmbflkwxdq.supabase.co/rest/v1/rpc/validar';
   const CHAVE = 'sb_publishable_SmvfiYVdYVbXxCYcrQuydg_TWSsYEtl'; // chave pública
   // WhatsApp do suporte: só números, com 55 + DDD (ex.: 5511999998888). Vazio = botão escondido.
-  const WHATSAPP = '';
+  const WHATSAPP = '5512991166617';
   let conferido = false;
 
   function zap(texto, classe) {
