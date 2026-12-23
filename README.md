@@ -44,7 +44,7 @@ O app (exceto o tutorial) abre com um código de acesso, validado no Supabase.
 
 ## Painel de licenças (`painel.html`)
 
-Tela do administrador para gerar, renovar e cancelar códigos, liberar aparelhos e ver quem está perto de vencer. Exige e-mail e senha.
+Tela do administrador para gerar, renovar e cancelar códigos, liberar aparelhos, editar planos e preços e ver quem está perto de vencer. Exige e-mail e senha.
 
 Configuração (uma vez):
 1. O SQL em `supabase/painel.sql` precisa estar aplicado no projeto do Supabase.

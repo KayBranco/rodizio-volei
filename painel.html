@@ -17,7 +17,7 @@
   // A chave abaixo é pública. Quem protege os dados é o banco (supabase/painel.sql): só administradores passam.
   const BASE = 'https://xnvhbmoywdpmbflkwxdq.supabase.co', CHAVE = 'sb_publishable_SmvfiYVdYVbXxCYcrQuydg_TWSsYEtl';
   const { h, toast, confirmBox } = window.RV.UI, app = document.getElementById('app');
-  let token = sessionStorage.getItem('painel-token'), dados = null, busca = '';
+  let token = sessionStorage.getItem('painel-token'), dados = null, busca = '', planosAbertos = false;
 
   async function api(caminho, corpo) {
     const headers = { apikey: CHAVE, 'Content-Type': 'application/json' };
@@ -54,6 +54,33 @@
   const zap = (fone, texto) => 'https://wa.me/' + (fone ? (fone.length <= 11 ? '55' : '') + fone : '') + '?text=' + encodeURIComponent(texto);
   const planos = () => h('select', {}, dados.planos.map(p => h('option', { value: p.nome }, p.nome + ' · ' + p.dias + ' dias · ' + (p.centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))));
 
+  function cartaoPlanos() {
+    const salvar = (nome, dias, preco) => tentar(async () => {
+      const n = nome.trim(), d = Number(dias), c = Math.round(Number(preco.trim().replace(',', '.')) * 100);
+      if (!n || !Number.isInteger(d) || d < 1 || !preco.trim() || !(c >= 0)) return toast('Confira nome, dias e preço.', true);
+      await rpc('admin_salvar_plano', { p_nome: n, p_dias: d, p_centavos: c }); await carregar(); toast('Plano salvo.');
+    });
+    const campo = (rotulo, attrs, valor) => { const i = h('input', attrs); i.value = valor; return [i, h('label', { class: 'sm-t mut', style: { flex: '1 1 80px' } }, rotulo, i)]; };
+    const linhas = dados.planos.map(p => {
+      const [dias, cd] = campo('Dias', { type: 'number', min: 1 }, p.dias);
+      const [preco, cp] = campo('Preço (R$)', { inputmode: 'decimal' }, (p.centavos / 100).toFixed(2).replace('.', ','));
+      return h('div', { style: { borderTop: '1px solid var(--line)', padding: '10px 0' } }, h('b', {}, p.nome),
+        h('div', { class: 'row', style: { alignItems: 'flex-end' } }, cd, cp,
+          h('button', { class: 'sm pri', onclick: () => salvar(p.nome, dias.value, preco.value) }, 'Salvar'),
+          h('button', { class: 'sm dng', onclick: () => confirmBox('Apagar o plano ' + p.nome + '? As licenças já criadas não mudam.', 'Apagar', () => tentar(async () => { await rpc('admin_apagar_plano', { p_nome: p.nome }); await carregar(); toast('Plano apagado.'); })) }, 'Apagar')));
+    });
+    const [nome, cn] = campo('Nome do novo plano', {}, ''), [dias, cd] = campo('Dias', { type: 'number', min: 1 }, ''), [preco, cp] = campo('Preço (R$)', { inputmode: 'decimal' }, '');
+    const d = h('details', { class: 'card', style: { margin: '12px 0' }, ontoggle: e => { planosAbertos = e.target.open; } },
+      h('summary', { style: { cursor: 'pointer' } }, h('b', {}, 'Planos e preços')), ...linhas,
+      h('div', { class: 'row', style: { borderTop: '1px solid var(--line)', paddingTop: '10px', alignItems: 'flex-end' } }, cn, cd, cp,
+        h('button', { class: 'sm', onclick: () => {
+          if (dados.planos.some(p => p.nome === nome.value.trim())) return toast('Já existe um plano com esse nome.', true);
+          salvar(nome.value, dias.value, preco.value);
+        } }, 'Adicionar')));
+    d.open = planosAbertos;
+    return d;
+  }
+
   function desenhar(novo) {
     app.innerHTML = '';
     app.appendChild(h('div', { class: 'row sp' }, h('h1', {}, 'Licenças'), h('button', { class: 'sm ghost', onclick: sair }, 'Sair')));
@@ -74,6 +101,8 @@
       } finally { criar.disabled = false; }
     }) }, 'Gerar código');
     app.appendChild(h('div', { class: 'card grid', style: { margin: '12px 0' } }, h('h3', {}, 'Novo cliente'), nome, fone, plano, criar));
+
+    app.appendChild(cartaoPlanos());
 
     const lista = h('div', { class: 'grid' });
     const filtro = h('input', { placeholder: 'Buscar cliente', value: busca, oninput: () => { busca = filtro.value; listar(); }, style: { marginBottom: '12px' } });

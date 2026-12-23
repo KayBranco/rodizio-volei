@@ -65,3 +65,24 @@ revoke all on function public.exigir_admin(), public.admin_dados(), public.admin
   public.admin_renovar(text,text), public.admin_cancelar(text), public.admin_liberar_aparelhos(text) from public, anon, authenticated;
 grant execute on function public.admin_dados(), public.admin_criar(text,text,text),
   public.admin_renovar(text,text), public.admin_cancelar(text), public.admin_liberar_aparelhos(text) to authenticated;
+
+-- planos e preços editáveis pelo painel
+create or replace function public.admin_salvar_plano(p_nome text, p_dias integer, p_centavos integer) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform exigir_admin();
+  if coalesce(trim(p_nome), '') = '' or p_dias is null or p_dias < 1 or p_centavos is null or p_centavos < 0 then raise exception 'plano inválido'; end if;
+  insert into planos (nome, dias, centavos) values (trim(p_nome), p_dias, p_centavos)
+    on conflict (nome) do update set dias = excluded.dias, centavos = excluded.centavos;
+end $$;
+
+create or replace function public.admin_apagar_plano(p_nome text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform exigir_admin();
+  if (select count(*) from planos) <= 1 then raise exception 'mantenha ao menos um plano'; end if;
+  delete from planos where nome = p_nome;
+end $$;
+
+revoke all on function public.admin_salvar_plano(text,integer,integer), public.admin_apagar_plano(text) from public, anon, authenticated;
+grant execute on function public.admin_salvar_plano(text,integer,integer), public.admin_apagar_plano(text) to authenticated;
