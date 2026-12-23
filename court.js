@@ -55,7 +55,14 @@
       el('ellipse', { cx: 0, cy: .2, rx: .95, ry: .6, fill: 'rgba(0,0,0,.35)' }, grp);
       el('ellipse', { rx: .85, ry: .68, fill: color, stroke: 'rgba(255,255,255,.75)', 'stroke-width': .07 }, grp);
       const tn = el('text', { y: .24, 'text-anchor': 'middle', 'font-size': .78, 'font-weight': 800, fill: '#fff', 'paint-order': 'stroke', stroke: 'rgba(0,0,0,.55)', 'stroke-width': .1 }, grp); tn.textContent = p.number;
-      const nm = el('text', { y: 1.5, 'text-anchor': 'middle', 'font-size': .46, 'font-weight': 700, fill: '#fff', 'paint-order': 'stroke', stroke: '#070b16', 'stroke-width': .14 }, grp); nm.textContent = String(p.name).slice(0, 10);
+      const nm = el('text', { y: 1.5, 'text-anchor': 'middle', 'font-size': .46, 'font-weight': 700, fill: '#fff', 'paint-order': 'stroke', stroke: '#070b16', 'stroke-width': .14 }, grp); 
+      // nome em até 2 linhas (primeiro nome / resto); o que for largo demais é comprimido para caber no espaço do jogador
+      const [primeiro, ...resto] = String(p.name).trim().split(/\s+/);
+      [primeiro, resto.join(' ')].filter(Boolean).forEach((txt, i) => {
+        const linha = el('tspan', { x: 0, dy: i ? .5 : 0 }, nm);
+        linha.textContent = txt.length > 14 ? txt.slice(0, 13) + '…' : txt;
+        if (txt.length > 9) { linha.setAttribute('textLength', 2.5); linha.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+      });
       const tag = el('text', { class: 'tag', y: -1.0, 'text-anchor': 'middle', 'font-size': .36, 'font-weight': 700, fill: '#9fb0ff', 'paint-order': 'stroke', stroke: '#070b16', 'stroke-width': .12 }, grp);
       const srv = el('g', { class: 'srv', opacity: 0 }, grp);
       el('circle', { cx: 1.05, cy: -.75, r: .5, fill: '#fbbf24', stroke: '#7c5a00', 'stroke-width': .06 }, srv);
