@@ -28,7 +28,7 @@ O app (exceto o tutorial) abre com um código de acesso, validado no Supabase.
 
 - O código tem data de vencimento e limite de aparelhos.
 - Depois de validado, funciona sem internet até vencer.
-- A tela inicial mostra a data de vencimento e um semáforo (toque ou passe o mouse na bolinha):
+- A tela inicial mostra a data de vencimento e um semáforo (toque ou clique na bolinha para ver a legenda):
 
 | Cor | Situação |
 |---|---|

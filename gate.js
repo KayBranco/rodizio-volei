@@ -79,16 +79,27 @@
     const s = ler(), dias = Math.max(0, Math.ceil((Date.parse(s.expira) - Date.now()) / 864e5));
     const data = new Date(s.expira).toLocaleDateString('pt-BR'), c = cor(dias);
     const prazo = dias === 1 ? 'falta 1 dia' : 'faltam ' + dias + ' dias';
-    const dica = h('span', { class: 'sem-dica', role: 'tooltip', id: 'sem-dica' },
+    const dica = h('span', { class: 'sem-dica', id: 'sem-dica' },
       h('b', {}, 'Seu acesso: ' + prazo),
       ...FAIXAS.slice().reverse().map(([, nome, txt]) => h('span', { class: nome === c ? 'atual' : '' }, h('i', { class: 'sem-cor ' + nome }), txt)));
-    // toque no celular/tablet dá foco; mouse no notebook usa hover
-    const bolinha = h('button', { type: 'button', class: 'sem-btn', 'aria-label': 'Semáforo do acesso: ' + c + ', ' + prazo, 'aria-describedby': 'sem-dica', onclick: e => e.currentTarget.focus() },
+    // a legenda abre dentro do cartão, empurrando o resto para baixo (não cobre nada)
+    const bolinha = h('button', { type: 'button', class: 'sem-btn', 'aria-label': 'Semáforo do acesso: ' + c + ', ' + prazo, 'aria-expanded': 'false', 'aria-controls': 'sem-dica', onclick: e => abrirLegenda(e.currentTarget.getAttribute('aria-expanded') !== 'true') },
       h('i', { class: 'sem-cor ' + c }));
     return h('div', { class: 'sem ' + c },
-      h('span', { class: 'sem-wrap' }, bolinha, dica),
+      bolinha,
       h('span', { class: 'sem-txt' }, 'Acesso válido até ' + data + ' · ' + prazo),
-      zap((dias <= 14 ? 'Olá! Meu acesso ao Rodízio de Vôlei vence em ' + data + ' e quero renovar.' : 'Olá! Preciso de ajuda com o Rodízio de Vôlei.') + ' Meu código: ' + s.codigo, 'zap sm'));
+      zap((dias <= 14 ? 'Olá! Meu acesso ao Rodízio de Vôlei vence em ' + data + ' e quero renovar.' : 'Olá! Preciso de ajuda com o Rodízio de Vôlei.') + ' Meu código: ' + s.codigo, 'zap sm'),
+      dica);
   };
+  function abrirLegenda(abrir) {
+    const b = document.querySelector('.sem-btn');
+    if (!b) return;
+    b.setAttribute('aria-expanded', String(abrir));
+    b.parentNode.classList.toggle('aberto', abrir);
+  }
+  if (window.document) {
+    document.addEventListener('click', e => { if (!e.target.closest('.sem')) abrirLegenda(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') abrirLegenda(false); });
+  }
   RV.corAcesso = cor;
 })();
