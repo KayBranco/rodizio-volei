@@ -39,27 +39,122 @@
   const deve = (k, id) => Math.max(0, valor(db.meses[k], id) - (db.meses[k].pago[id] || 0));
   const ate = id => Object.keys(db.meses).filter(k => k <= mes).reduce((s, k) => s + deve(k, id), 0);
 
-  function aluno(nome) { const id = chave(nome); if (!db.alunos[id]) db.alunos[id] = { nome: nome.trim(), fone: '' }; return id; }
+  /* Reconhecimento de nomes: decide sozinho só quando há certeza; na dúvida, pergunta. */
+  const limpo = n => chave(n).replace(/[().,]/g, ' ').replace(/\s+/g, ' ').trim();
+  // "de ouvido": Thiago = Tiago, Gabriell = Gabriel. Iniciais ("H") ficam intactas.
+  const som = p => p.length < 3 ? p : p.replace(/h/g, '').replace(/y/g, 'i').replace(/(.)\1/g, '$1');
+  const partes = n => limpo(n).split(' ').map(som);
+  const sobrenomeBate = (a, b) => a.slice(0, Math.min(a.length, b.length)).every((p, i) => p === b[i] || ((p.length === 1 || b[i].length === 1) && p[0] === b[i][0]));
+  function umaLetra(a, b) {
+    if (Math.min(a.length, b.length) < 4) return false;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+  }
+  const apelido = (a, b) => Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a));
+
+  // devolve {id} (certeza), {duvida:[ids]} (perguntar) ou {} (aluno novo)
+  function resolver(alunos, apelidos, nome, ocupados) {
+    const k = limpo(nome), [p, ...resto] = partes(nome);
+    const livres = Object.keys(alunos).filter(id => !ocupados.has(id));
+    const info = id => partes(alunos[id].nome);
+    const xaras = livres.filter(id => info(id)[0] === p);
+    const exato = livres.find(id => partes(alunos[id].nome).join(' ') === [p, ...resto].join(' '));
+    if (exato) return { id: exato };
+    const a = apelidos[k];
+    if (a && livres.includes(a) && (resto.length || !xaras.some(id => id !== a))) return { id: a };
+    if (xaras.length) {
+      if (!resto.length) return { duvida: xaras };
+      const comp = xaras.filter(id => info(id).length > 1 && sobrenomeBate(resto, info(id).slice(1)));
+      if (comp.length === 1) return { id: comp[0] };
+      if (comp.length) return { duvida: comp };
+      const semSobrenome = xaras.filter(id => info(id).length === 1);
+      return semSobrenome.length ? { duvida: semSobrenome } : {};
+    }
+    const parecidos = livres.filter(id => {
+      const [q, ...r] = info(id);
+      return (umaLetra(p, q) || apelido(p, q)) && (!resto.length || !r.length || sobrenomeBate(resto, r));
+    });
+    return parecidos.length ? { duvida: parecidos } : {};
+  }
+
+  function novo(nome) {
+    let k = limpo(nome); while (db.alunos[k]) k += '+';
+    db.alunos[k] = { nome: nome.trim(), fone: '' }; return k;
+  }
+  function usar(id, nome) {
+    const k = limpo(nome);
+    if (k !== limpo(db.alunos[id].nome)) {
+      db.apelidos[k] = id;
+      // guarda o nome mais completo: "Rafael C" vira "Rafael Cardoso"
+      const a = partes(db.alunos[id].nome), b = partes(nome);
+      if (a[0] === b[0] && b.length > 1 && b.join('').length > a.join('').length) db.alunos[id].nome = nome.trim();
+    }
+    return id;
+  }
+  function presenca(m, data, id) {
+    const l = m.datas[data] || (m.datas[data] = []);
+    if (!l.includes(id)) { l.push(id); delete m.manual[id]; }
+  }
+  // lança os nomes de um dia; primeiro os certos, para ninguém "roubar" o lugar de outro
+  function lancar(m, data, nomes) {
+    db.apelidos = db.apelidos || {};
+    m.resolvidos = m.resolvidos || {};
+    const ocupados = new Set(), resto = [];
+    const unicos = [...new Map(nomes.map(n => [limpo(n), n])).values()].filter(n => limpo(n));
+    unicos.forEach(n => {
+      const ja = m.resolvidos[data + '|' + limpo(n)];
+      const ex = db.alunos[ja] ? ja : Object.keys(db.alunos).find(id => partes(db.alunos[id].nome).join(' ') === partes(n).join(' '));
+      if (ex && !ocupados.has(ex)) { ocupados.add(ex); presenca(m, data, usar(ex, n)); } else resto.push(n);
+    });
+    resto.sort((a, b) => partes(b).length - partes(a).length).forEach(n => {
+      const r = resolver(db.alunos, db.apelidos, n, ocupados);
+      if (r.duvida) {
+        db.duvidas = db.duvidas || [];
+        if (!db.duvidas.some(d => d.data === data && limpo(d.nome) === limpo(n))) db.duvidas.push({ data, nome: n.trim(), ids: r.duvida });
+        return;
+      }
+      const id = r.id ? usar(r.id, n) : novo(n);
+      ocupados.add(id); presenca(m, data, id);
+    });
+    return unicos.length;
+  }
+  function responder(d, id) {
+    const m = M(d.data.slice(0, 7)), alvo = id ? usar(id, d.nome) : novo(d.nome);
+    m.resolvidos = m.resolvidos || {};
+    m.resolvidos[d.data + '|' + limpo(d.nome)] = alvo;
+    presenca(m, d.data, alvo);
+    db.duvidas = db.duvidas.filter(x => x !== d); salvar();
+  }
 
   function colar(texto) {
-    const m = M(mes); let n = 0;
-    for (let linha of texto.split('\n')) {
+    let linhas = texto.split('\n').map(l => l.trim());
+    const data = linhas.map(l => l.match(/^\W*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/)).find(Boolean);
+    if (data) {
+      const [, d, mm, a] = data, p = x => String(x).padStart(2, '0');
+      let ano = a ? +a % 100 + 2000 : +hoje().slice(0, 4);
+      if (!a && new Date(ano, mm - 1, d) - Date.now() > 7 * 864e5) ano--;
+      dia = ano + '-' + p(mm) + '-' + p(d); mes = dia.slice(0, 7);
+    }
+    // se a mensagem tem lista numerada ou com marcadores, ignora título e cabeçalho
+    const item = /^(?:\d+\s*[-.)º]|[-•])\s*/;
+    if (linhas.some(l => item.test(l))) linhas = linhas.filter(l => item.test(l));
+    const m = M(mes), nomes = []; let n = 0;
+    for (let linha of linhas) {
       const ok = /✅|\(pago\)/i.test(linha);
-      linha = linha.replace(/✅|\(pago\)|[\uFE0F*]/gi, '').replace(/^\s*(?:[-•]|\d+[.)\-])\s*/, '').trim();
+      linha = linha.replace(/✅|\(pago\)|[\uFE0F*]/gi, '').replace(item, '').trim();
       if (!linha || linha.includes(':')) continue;
       const r = linha.match(/^(.+?)\s*[—–-]\s*(\d+)\s*x(?:.*?R\$\s*([\d.]+(?:,\d\d)?))?/i);
       if (r) { // lista de fechamento já pronta
-        const id = aluno(r[1]); m.extra[id] = +r[2];
+        const achado = resolver(db.alunos, db.apelidos || {}, r[1], new Set()); db.apelidos = db.apelidos || {};
+        const id = achado.id ? usar(achado.id, r[1]) : novo(r[1]); m.extra[id] = +r[2];
+        n++;
         Object.keys(m.datas).forEach(d => { m.datas[d] = m.datas[d].filter(x => x !== id); });
         if (r[3]) m.manual[id] = Math.round(parseFloat(r[3].replace(/\./g, '').replace(',', '.')) * 100);
         m.pago[id] = ok ? valor(m, id) : 0;
-      } else { // nomes da lista do dia
-        const id = aluno(linha), l = m.datas[dia] || (m.datas[dia] = []);
-        if (!l.includes(id)) { l.push(id); delete m.manual[id]; }
-      }
-      n++;
+      } else nomes.push(linha);
     }
-    salvar(); toast(n + ' nome(s) lançado(s).');
+    if (nomes.length) n += lancar(m, dia, nomes);
+    salvar(); toast(n + ' nome(s) lançado(s) em ' + (data ? dia.split('-').reverse().join('/') : mes.split('-').reverse().join('/')) + '.');
   }
 
   function copiar(t) {
@@ -83,8 +178,15 @@
       campo({ type: 'month', onchange: e => { if (e.target.value) { mes = e.target.value; dia = mes + '-01'; re(); } } }, mes)),
       h('h2', {}, 'Falta receber ' + brl(falta)), h('div', { class: 'mut' }, 'Pago neste mês: ' + brl(pago))));
 
+    const br = d => d.slice(5).split('-').reverse().join('/');
+    (db.duvidas || []).forEach(d => el.appendChild(caixa(
+      h('b', {}, 'Quem é "' + d.nome + '" do dia ' + br(d.data) + '?'),
+      h('div', { class: 'row', style: { marginTop: '8px' } },
+        ...d.ids.filter(id => db.alunos[id]).map(id => btn(db.alunos[id].nome, () => { responder(d, id); re(); }, 'pri')),
+        btn('Outra pessoa', () => { responder(d); re(); })))));
+
     const data = campo({ type: 'date', onchange: e => { if (e.target.value) { dia = e.target.value; mes = dia.slice(0, 7); re(); } } }, dia.startsWith(mes) ? dia : (dia = mes + '-01'));
-    const txt = h('textarea', { rows: 5, placeholder: 'Cole os nomes, um por linha', style: { width: '100%', background: '#0a1028', color: 'var(--txt)', borderRadius: '10px', padding: '10px', font: 'inherit' } });
+    const txt = h('textarea', { rows: 5, placeholder: 'Cole a mensagem da lista, com data e nomes', style: { width: '100%', background: '#0a1028', color: 'var(--txt)', borderRadius: '10px', padding: '10px', font: 'inherit' } });
     el.appendChild(caixa(h('h3', {}, 'Lançar presença'), data, txt, btn('Lançar', () => { if (txt.value.trim()) { colar(txt.value); re(); } }, 'pri')));
 
     ids.forEach(id => {
@@ -107,7 +209,7 @@
           m.datas[dia] && m.datas[dia].includes(id) ? btn('Tirar do dia', () => { m.datas[dia] = m.datas[dia].filter(x => x !== id); delete m.manual[id]; salvar(); re(); }, 'sm dng') : null)));
     });
 
-    el.appendChild(btn('Copiar lista do mês', () => copiar('VÔLEI – PAGAMENTO ' + mes.split('-').reverse().join('/') + '\n\n' +
+    el.appendChild(btn('Copiar lista do mês', () => (db.duvidas || []).some(d => d.data.startsWith(mes)) ? toast('Responda antes os nomes em dúvida.', true) : copiar('VÔLEI – PAGAMENTO ' + mes.split('-').reverse().join('/') + '\n\n' +
       ids.filter(id => aulas(m, id)).map(id => '- ' + db.alunos[id].nome + ' — ' + aulas(m, id) + 'x — ' + brl(valor(m, id)) + (deve(mes, id) ? '' : ' (pago)')).join('\n')), 'pri'));
 
     const precos = m.tabela.map(([q, v]) => [campo({ type: 'number', min: 1 }, q), campo({ type: 'number', step: '0.5', min: 0 }, v / 100)]);
@@ -127,5 +229,5 @@
       btn('Backup do cofrinho', () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' })), download: 'cofrinho-' + hoje() + '.json' }); document.body.appendChild(a); a.click(); a.remove(); }),
       btn('Restaurar', () => arq.click()), arq));
   };
-  RV.calcular = calcular; RV.detalhe = detalhe;
+  RV.calcular = calcular; RV.detalhe = detalhe; RV.resolver = resolver;
 })();
