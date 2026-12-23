@@ -8,7 +8,37 @@ Plataforma web para **treinar, jogar, gerenciar equipes e aprender** os sistemas
 - **Modo Jogo**: controle completo de partida com placar interativo (`+` e `−` por equipe), sets, acompanhamento de rodízio oficial (sem rotação no primeiro *side-out* do time que inicia recebendo), posse de saque, substituições, histórico de eventos, estatísticas individuais por atleta e opção de desfazer ações.
 - **Minhas Equipes / Atletas**: cadastro e gestão de equipes (nome, modalidade e cor), cadastro individual e **importação em lote de listas de atletas** (com detecção automática de nomes/camisas e preenchimento rápido de funções para quadra e areia).
 - **Estatísticas e Temporadas**: histórico completo de partidas, métricas consolidadas por atleta ou equipe, comparação de desempenho entre períodos e suporte a múltiplas temporadas.
+- **Cofrinho**: controle de presença e pagamentos do treinador (detalhes abaixo).
 - **Tutorial e Aprendizado (`tutorial.html`)**: simulador animado e interativo para visualizar a movimentação dos jogadores na quadra em diferentes sistemas táticos.
+
+---
+
+## Cofrinho do treinador
+
+- **Presença**: cole a mensagem da lista (data e nomes). Apelidos e grafias parecidas são reconhecidos e, na dúvida, o app pergunta quem é.
+- **Cobrança**: calcula a combinação mais barata de aula avulsa e planos (preços editáveis), controla o que foi pago e o que está em aberto e abre a cobrança no WhatsApp.
+- **Fechamento**: copia a lista do mês.
+- **Backup**: exporte e restaure o cofrinho em um arquivo. O backup geral da tela inicial é separado.
+
+---
+
+## Acesso por código
+
+O app (exceto o tutorial) abre com um código de acesso, validado no Supabase.
+
+- O código tem data de vencimento e limite de aparelhos.
+- Depois de validado, funciona sem internet até vencer.
+- A tela inicial mostra a data de vencimento e um semáforo (toque ou passe o mouse na bolinha):
+
+| Cor | Situação |
+|---|---|
+| Verde | mais de 14 dias |
+| Amarelo | 8 a 14 dias |
+| Laranja | 4 a 7 dias |
+| Vermelho | 3 dias ou menos |
+
+- Há um botão **Falar no WhatsApp** na tela do código e na tela inicial. Ele aparece quando a constante `WHATSAPP` em `gate.js` está preenchida (55 + DDD + número).
+- Com o acesso vencido, a tela de código permite baixar os dados do cofrinho.
 
 ---
 
@@ -49,12 +79,12 @@ Selecione sua função em quadra (Central, Ponteiro, Oposto, Levantador ou Líbe
 
 ## Arquitetura e Tecnologias
 
-O projeto é construído sem dependências externas ou frameworks pesados, utilizando tecnologias web nativas para garantir carregamento instantâneo e funcionamento offline após o primeiro acesso.
+O projeto é construído sem dependências externas ou frameworks pesados, utilizando tecnologias web nativas (o único serviço externo é o Supabase, para validar o acesso) para garantir carregamento instantâneo e funcionamento offline após o primeiro acesso.
 
 - **HTML5 & CSS3**: interface responsiva baseada em CSS Grid, adaptando-se automaticamente entre telas móveis (coluna única) e desktop (quadra e painel de controle lado a lado).
 - **SVG**: renderização vetorial da quadra, zonas, jogadores e trajetória da bola, garantindo nitidez em qualquer resolução.
 - **JavaScript (ES6+)**: motor de regras, cálculo de rotações, gestão de estado e interpolação de animações via `requestAnimationFrame`.
-- **Persistência Local**: todos os dados de equipes, partidas e estatísticas são salvos no `localStorage` do navegador, com suporte a exportação e importação de backup direto na tela inicial.
+- **Persistência Local**: todos os dados de equipes, partidas, estatísticas e cofrinho são salvos no `localStorage` do navegador, com suporte a exportação e importação de backup direto na tela inicial.
 
 ### Lógica de rotação
 A ordem de deslocamento segue o ciclo `P1 → P6 → P5 → P4 → P3 → P2 → P1`. A posição de cada atleta na rotação $n$ é calculada a partir da sua posição inicial:
@@ -71,7 +101,7 @@ const slotAfter = (s0, rot) => ORDER[(ORDER.indexOf(s0) + rot - 1) % 6];
 ## Como Executar e Publicar
 
 ### Localmente
-Não há etapa de compilação ou instalação de pacotes. Basta clonar o repositório e abrir o arquivo `index.html` diretamente no navegador.
+Não há etapa de compilação ou instalação de pacotes. Basta clonar o repositório e abrir o arquivo `index.html` no navegador. Para entrar, é preciso um código de acesso válido; para o modo offline, sirva a pasta por HTTP (ex.: `npx serve`).
 
 ### Testes Automatizados
 Caso tenha o Node.js instalado, você pode validar o motor de regras e a integridade dos dados executando:
@@ -79,6 +109,7 @@ Caso tenha o Node.js instalado, você pode validar o motor de regras e a integri
 ```bash
 node test_engine.js
 node test_data.js
+node test_cofrinho.js
 ```
 
 ### Deploy na Vercel

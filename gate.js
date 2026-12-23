@@ -4,7 +4,16 @@
   const RV = window.RV, { h, toast } = RV.UI, KEY = 'rv-acesso';
   const URL_ = 'https://xnvhbmoywdpmbflkwxdq.supabase.co/rest/v1/rpc/validar';
   const CHAVE = 'sb_publishable_SmvfiYVdYVbXxCYcrQuydg_TWSsYEtl'; // chave pública
+  // WhatsApp do suporte: só números, com 55 + DDD (ex.: 5511999998888). Vazio = botão escondido.
+  const WHATSAPP = '';
   let conferido = false;
+
+  function zap(texto, classe) {
+    return WHATSAPP ? h('a', { class: classe, href: 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(texto), target: '_blank', rel: 'noopener' }, 'Falar no WhatsApp') : null;
+  }
+  // semáforo do vencimento: [dias até, cor, significado]
+  const FAIXAS = [[3, 'vermelho', 'vence em até 3 dias'], [7, 'laranja', 'vence em até 7 dias'], [14, 'amarelo', 'vence em até 14 dias'], [Infinity, 'verde', 'mais de 14 dias']];
+  const cor = dias => FAIXAS.find(f => dias <= f[0])[1];
   const ler = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const gravar = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* sem armazenamento */ } };
   // vale offline até vencer; atrasar o relógio do aparelho invalida
@@ -57,6 +66,7 @@
       h('h1', {}, 'Rodízio de Vôlei'),
       h('div', { class: 'mut' }, s.codigo ? 'Seu acesso venceu. Renove para continuar.' : 'Digite o código que você recebeu.'),
       campo, entrar,
+      zap(s.codigo ? 'Olá! Meu acesso ao Rodízio de Vôlei venceu e quero renovar. Meu código: ' + s.codigo : 'Olá! Quero um código de acesso ao Rodízio de Vôlei.', 'zap'),
       // quem venceu não perde os dados
       localStorage.getItem('rv-cofrinho') ? h('button', { class: 'sm ghost', onclick: () => {
         const a = h('a', { href: URL.createObjectURL(new Blob([localStorage.getItem('rv-cofrinho')], { type: 'application/json' })), download: 'cofrinho-backup.json' });
@@ -66,9 +76,19 @@
   };
 
   RV.avisoAcesso = function () {
-    const s = ler(), dias = Math.ceil((Date.parse(s.expira) - Date.now()) / 864e5);
-    const data = new Date(s.expira).toLocaleDateString('pt-BR');
-    return h('div', { class: dias <= 3 ? 'banner' : 'sm-t mut', style: { marginBottom: '10px' } },
-      dias <= 3 ? 'Seu acesso vence em ' + data + '. Renove para não parar.' : 'Acesso válido até ' + data);
+    const s = ler(), dias = Math.max(0, Math.ceil((Date.parse(s.expira) - Date.now()) / 864e5));
+    const data = new Date(s.expira).toLocaleDateString('pt-BR'), c = cor(dias);
+    const prazo = dias === 1 ? 'falta 1 dia' : 'faltam ' + dias + ' dias';
+    const dica = h('span', { class: 'sem-dica', role: 'tooltip', id: 'sem-dica' },
+      h('b', {}, 'Seu acesso: ' + prazo),
+      ...FAIXAS.slice().reverse().map(([, nome, txt]) => h('span', { class: nome === c ? 'atual' : '' }, h('i', { class: 'sem-cor ' + nome }), txt)));
+    // toque no celular/tablet dá foco; mouse no notebook usa hover
+    const bolinha = h('button', { type: 'button', class: 'sem-btn', 'aria-label': 'Semáforo do acesso: ' + c + ', ' + prazo, 'aria-describedby': 'sem-dica', onclick: e => e.currentTarget.focus() },
+      h('i', { class: 'sem-cor ' + c }));
+    return h('div', { class: 'sem ' + c },
+      h('span', { class: 'sem-wrap' }, bolinha, dica),
+      h('span', { class: 'sem-txt' }, 'Acesso válido até ' + data + ' · ' + prazo),
+      zap((dias <= 14 ? 'Olá! Meu acesso ao Rodízio de Vôlei vence em ' + data + ' e quero renovar.' : 'Olá! Preciso de ajuda com o Rodízio de Vôlei.') + ' Meu código: ' + s.codigo, 'zap sm'));
   };
+  RV.corAcesso = cor;
 })();
