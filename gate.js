@@ -70,10 +70,10 @@
       entrar.disabled = false;
     } }, 'Entrar');
     app.appendChild(h('div', { style: { maxWidth: '360px', margin: '15vh auto', display: 'grid', gap: '10px' } },
-      h('h1', {}, 'Rodízio de Vôlei'),
+      h('h1', {}, 'VôleiTime'),
       h('div', { class: 'mut' }, s.codigo ? 'Seu acesso venceu. Renove para continuar.' : 'Digite o código que você recebeu.'),
       campo, entrar,
-      zap(s.codigo ? 'Estou com problemas com meu código de acesso ao Rodízio de Vôlei. Pode me ajudar?' : 'Quero conseguir um código de acesso ao Rodízio de Vôlei. Pode me ajudar?', 'zap'),
+      zap(s.codigo ? 'Estou com problemas com meu código de acesso ao VôleiTime. Pode me ajudar?' : 'Quero conseguir um código de acesso ao VôleiTime. Pode me ajudar?', 'zap'),
       // quem venceu não perde os dados
       localStorage.getItem('rv-cofrinho') ? h('button', { class: 'sm ghost', onclick: () => {
         const a = h('a', { href: URL.createObjectURL(new Blob([localStorage.getItem('rv-cofrinho')], { type: 'application/json' })), download: 'cofrinho-backup.json' });
@@ -95,7 +95,7 @@
     return h('div', { class: 'sem ' + c },
       bolinha,
       h('span', { class: 'sem-txt' }, 'Acesso válido até ' + data + ' · ' + prazo),
-      zap(dias <= 14 ? 'Meu acesso ao Rodízio de Vôlei vence em ' + data + ' e quero renovar. Pode me ajudar?' : 'Preciso de uma ajuda com o Rodízio de Vôlei.', 'zap sm'),
+      zap(dias <= 14 ? 'Meu acesso ao VôleiTime vence em ' + data + ' e quero renovar. Pode me ajudar?' : 'Preciso de uma ajuda com o VôleiTime.', 'zap sm'),
       dica);
   };
   function abrirLegenda(abrir) {

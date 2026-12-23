@@ -222,7 +222,7 @@
   const exportJSON = () => JSON.stringify(D(), null, 1);
   function importJSON(text) {
     let o; try { o = JSON.parse(text); } catch (e) { return 'Arquivo inválido (não é JSON).'; }
-    if (!o || typeof o !== 'object' || !Array.isArray(o.teams) || !Array.isArray(o.matches)) return 'Arquivo não é um backup do Rodízio.';
+    if (!o || typeof o !== 'object' || !Array.isArray(o.teams) || !Array.isArray(o.matches)) return 'Arquivo não é um backup do VôleiTime.';
     db = normalize(o); load2(); return null;
   }
   function load2() { if (!db.seasons.length) { db.seasons.push({ id: uid('s'), name: 'Temporada ' + new Date().getFullYear(), createdAt: Date.now() }); } if (!db.seasons.some(s => s.id === db.settings.activeSeason)) db.settings.activeSeason = db.seasons[0].id; save(); }

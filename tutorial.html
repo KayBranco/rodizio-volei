@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#070b16">
 <meta name="description" content="Aprenda o rodízio do vôlei de quadra (5-1, 4-2 e 6-2) e o jogo de dupla na areia vendo os jogadores se movimentarem.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Rodízio de Vôlei">
+<meta property="og:title" content="VôleiTime">
 <meta property="og:description" content="Escolha a modalidade, o sistema e a sua posição e veja os jogadores se movimentando: recepção, levantamento, ataque e defesa.">
 <meta property="og:url" content="https://rodizio-volei.vercel.app">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%90%3C/text%3E%3C/svg%3E">
-<title>Tutorial · Rodízio de Vôlei</title>
+<title>Tutorial · VôleiTime</title>
 <style>
 :root{--bg:#070b16;--panel:#0e1530;--panel2:#141d3f;--line:#233068;--txt:#e8ecff;--mut:#93a0cf;--blue:#4f8cff;--gold:#fbbf24}
 *{box-sizing:border-box}
@@ -85,7 +85,7 @@ button:disabled{opacity:.5;cursor:default}
   <a href="index.html" id="homeBtn" style="display:inline-block;margin:0 0 10px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--txt);text-decoration:none;font-size:14px">← Home</a>
   <div class="top">
     <div>
-      <h1>🏐 Rodízio de Vôlei</h1>
+      <h1>🏐 VôleiTime</h1>
       <p class="sub">Escolha a modalidade, a sua posição e veja os jogadores se movimentando na quadra.</p>
     </div>
     <button id="share" class="share" title="Compartilhar exatamente esta tela">🔗 Compartilhar</button>
@@ -471,7 +471,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show'
 async function share(){
  saveState();
  const url=location.href.split('#')[0]+'#'+stateToHash();
- try{if(navigator.share){await navigator.share({title:'Rodízio de Vôlei',text:'Veja esta rotação no Rodízio de Vôlei',url});return;}}
+ try{if(navigator.share){await navigator.share({title:'VôleiTime',text:'Veja esta rotação no VôleiTime',url});return;}}
  catch(e){if(e&&e.name==='AbortError')return;}
  try{await navigator.clipboard.writeText(url);toast('Link copiado!');}
  catch(e){try{prompt('Copie o link:',url);}catch(_){}}

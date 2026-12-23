@@ -59,7 +59,7 @@
     const d = D.D(), live = D.liveMatch(), season = D.activeSeason();
     if (RV.avisoAcesso) app.appendChild(RV.avisoAcesso());
     app.appendChild(h('div', { class: 'hero' }, h('div', { class: 'logo' }, '🏐'),
-      h('div', {}, h('h1', {}, 'Rodízio de Vôlei'), h('div', { class: 'mut' }, 'Treinos, jogos, equipes e estatísticas · ', h('span', { class: 'pill' }, season ? season.name : '')))));
+      h('div', {}, h('h1', {}, 'VôleiTime'), h('div', { class: 'mut' }, 'Treinos, jogos, equipes e estatísticas · ', h('span', { class: 'pill' }, season ? season.name : '')))));
     if (live) {
       const t = live.mode === 'treino' ? 'treino' : 'jogo';
       app.appendChild(h('div', { class: 'banner row sp' },
@@ -83,7 +83,7 @@
     } });
     app.appendChild(h('div', { class: 'row', style: { marginTop: '22px' } },
       h('button', { class: 'sm ghost', onclick: () => {
-        const blob = new Blob([D.exportJSON()], { type: 'application/json' }), a = h('a', { href: URL.createObjectURL(blob), download: 'rodizio-backup-' + new Date().toISOString().slice(0, 10) + '.json' });
+        const blob = new Blob([D.exportJSON()], { type: 'application/json' }), a = h('a', { href: URL.createObjectURL(blob), download: 'voleitime-backup-' + new Date().toISOString().slice(0, 10) + '.json' });
         document.body.appendChild(a); a.click(); a.remove();
       } }, 'Exportar backup'),
       h('button', { class: 'sm ghost', onclick: () => fileIn.click() }, 'Importar backup'), fileIn,

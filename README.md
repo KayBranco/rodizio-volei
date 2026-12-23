@@ -1,4 +1,4 @@
-# 🏐 Rodízio de Vôlei
+# 🏐 VôleiTime
 
 Plataforma web para **treinar, jogar, gerenciar equipes e aprender** os sistemas táticos do vôlei de quadra e de areia, contando com um simulador visual e interativo de rodízio.
 

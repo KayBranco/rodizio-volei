@@ -1,4 +1,4 @@
-# Arquitetura — Rodízio de Vôlei v2
+# Arquitetura — VôleiTime v2
 
 Site estático (HTML + CSS + JS puro, sem build). Abre com duplo clique em `index.html` e funciona igual na Vercel.
 
