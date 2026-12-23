@@ -9,7 +9,14 @@
   let conferido = false;
 
   function zap(texto, classe) {
-    return WHATSAPP ? h('a', { class: classe, href: 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(texto), target: '_blank', rel: 'noopener' }, 'Falar no WhatsApp') : null;
+    if (!WHATSAPP) return null;
+    // a saudação é montada de novo no clique, para acompanhar o horário. O código de acesso nunca vai na mensagem.
+    const link = () => 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(saudacao() + ', Kaiky! Tudo bem? ' + texto);
+    return h('a', { class: classe, href: link(), target: '_blank', rel: 'noopener', onclick: e => { e.currentTarget.href = link(); } }, 'Falar no WhatsApp');
+  }
+  function saudacao() {
+    const hora = new Date().getHours();
+    return hora >= 5 && hora < 12 ? 'Bom dia' : hora >= 12 && hora < 18 ? 'Boa tarde' : 'Boa noite';
   }
   // semáforo do vencimento: [dias até, cor, significado]
   const FAIXAS = [[3, 'vermelho', 'vence em até 3 dias'], [7, 'laranja', 'vence em até 7 dias'], [14, 'amarelo', 'vence em até 14 dias'], [Infinity, 'verde', 'mais de 14 dias']];
@@ -66,7 +73,7 @@
       h('h1', {}, 'Rodízio de Vôlei'),
       h('div', { class: 'mut' }, s.codigo ? 'Seu acesso venceu. Renove para continuar.' : 'Digite o código que você recebeu.'),
       campo, entrar,
-      zap(s.codigo ? 'Olá! Meu acesso ao Rodízio de Vôlei venceu e quero renovar. Meu código: ' + s.codigo : 'Olá! Quero um código de acesso ao Rodízio de Vôlei.', 'zap'),
+      zap(s.codigo ? 'Estou com problemas com meu código de acesso ao Rodízio de Vôlei. Pode me ajudar?' : 'Quero conseguir um código de acesso ao Rodízio de Vôlei. Pode me ajudar?', 'zap'),
       // quem venceu não perde os dados
       localStorage.getItem('rv-cofrinho') ? h('button', { class: 'sm ghost', onclick: () => {
         const a = h('a', { href: URL.createObjectURL(new Blob([localStorage.getItem('rv-cofrinho')], { type: 'application/json' })), download: 'cofrinho-backup.json' });
@@ -88,7 +95,7 @@
     return h('div', { class: 'sem ' + c },
       bolinha,
       h('span', { class: 'sem-txt' }, 'Acesso válido até ' + data + ' · ' + prazo),
-      zap((dias <= 14 ? 'Olá! Meu acesso ao Rodízio de Vôlei vence em ' + data + ' e quero renovar.' : 'Olá! Preciso de ajuda com o Rodízio de Vôlei.') + ' Meu código: ' + s.codigo, 'zap sm'),
+      zap(dias <= 14 ? 'Meu acesso ao Rodízio de Vôlei vence em ' + data + ' e quero renovar. Pode me ajudar?' : 'Preciso de uma ajuda com o Rodízio de Vôlei.', 'zap sm'),
       dica);
   };
   function abrirLegenda(abrir) {
