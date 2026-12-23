@@ -10,8 +10,18 @@
   // vale offline até vencer; atrasar o relógio do aparelho invalida
   const valido = s => !!s.expira && Date.now() < Date.parse(s.expira) && Date.now() > (s.visto || 0) - 36e5;
 
+  function aparelho() {
+    let id = localStorage.getItem('rv-aparelho');
+    if (!id) {
+      id = '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
+      localStorage.setItem('rv-aparelho', id);
+    }
+    return id;
+  }
+
   async function consultar(codigo) {
-    const r = await fetch(URL_, { method: 'POST', headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo }) });
+    const r = await fetch(URL_, { method: 'POST', headers: { apikey: CHAVE, 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo, aparelho: aparelho() }) });
+    if (r.status === 400 && (await r.json()).message === 'limite_aparelhos') return 'limite';
     if (!r.ok) throw new Error(r.status);
     return r.json(); // data de vencimento, ou null se inválido/vencido
   }
@@ -19,7 +29,8 @@
   function revalidar(s) {
     if (conferido) return;
     conferido = true;
-    consultar(s.codigo).then(expira => {
+    consultar(s.codigo).then(resposta => {
+      const expira = resposta === 'limite' ? null : resposta;
       gravar({ codigo: s.codigo, expira, visto: Date.now() });
       if (expira !== s.expira) RV.render(); // renovado ou cancelado
     }).catch(() => { /* sem internet: segue com a data salva */ });
@@ -36,8 +47,9 @@
       entrar.disabled = true;
       try {
         const expira = await consultar(codigo);
-        if (expira) { gravar({ codigo, expira, visto: Date.now() }); conferido = true; RV.render(); return; }
-        toast('Código inválido ou vencido.', true);
+        if (expira === 'limite') toast('Este código já está em uso no limite de aparelhos.', true);
+        else if (expira) { gravar({ codigo, expira, visto: Date.now() }); conferido = true; RV.render(); return; }
+        else toast('Código inválido ou vencido.', true);
       } catch (e) { toast('Não consegui conferir. Verifique a internet.', true); }
       entrar.disabled = false;
     } }, 'Entrar');
