@@ -49,6 +49,11 @@
   function tile(ic, title, desc, href) {
     const a = h('a', { class: 'tile', href }, icon(ic), h('b', {}, title), h('span', {}, desc)); return a;
   }
+  function porco() {
+    const d = h('div', {});
+    d.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12c0-3.6 3.4-6 7.500-6 1 0 2 .1 2.800.4L17 4.500v3.200c1 .8 1.700 1.800 2 2.800h2v4h-2.200c-.5 1-1.200 1.700-2.300 2.400V20h-3v-2h-4v2h-3v-3.100C5 15.800 4 14 4 12Z"/><path d="M4 11c-1.500 0-2-1-2-2M9 9.500c1.200-.6 2.800-.6 4 0"/><circle cx="16" cy="11" r=".8" fill="#fff" stroke="none"/></svg>';
+    return d;
+  }
   function home(app) {
     const d = D.D(), live = D.liveMatch(), season = D.activeSeason();
     app.appendChild(h('div', { class: 'hero' }, h('div', { class: 'logo' }, '🏐'),
@@ -66,7 +71,7 @@
       tile('user', 'Atletas', d.athletes.length + ' atleta(s) · função, número e status', '#/atletas'),
       tile('chart', 'Estatísticas e Temporadas', d.matches.filter(m => m.finished).length + ' registro(s) finalizados', '#/estatisticas'),
       tile('book', 'Tutorial e Aprendizado', 'Rodízio 5-1, 4-2, 6-2 e vôlei de areia, animado.', 'tutorial.html'),
-      h('a', { class: 'tile', href: '#/cofrinho' }, h('div', { style: { fontSize: '28px' } }, '🐷'), h('b', {}, 'Cofrinho'), h('span', {}, 'Presença, planos e pagamentos'))));
+      h('a', { class: 'tile', href: '#/cofrinho' }, porco(), h('b', {}, 'Cofrinho'), h('span', {}, 'Presença, planos e pagamentos'))));
     const fileIn = h('input', { type: 'file', accept: 'application/json,.json', style: { display: 'none' }, onchange: e => {
       const f = e.target.files[0]; if (!f) return;
       const r = new FileReader(); r.onload = () => {

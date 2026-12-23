@@ -44,8 +44,8 @@
   function colar(texto) {
     const m = M(mes); let n = 0;
     for (let linha of texto.split('\n')) {
-      const ok = linha.includes('✅');
-      linha = linha.replace(/[✅\uFE0F*]/g, '').replace(/^\s*(?:[-•]|\d+[.)\-])\s*/, '').trim();
+      const ok = /✅|\(pago\)/i.test(linha);
+      linha = linha.replace(/✅|\(pago\)|[\uFE0F*]/gi, '').replace(/^\s*(?:[-•]|\d+[.)\-])\s*/, '').trim();
       if (!linha || linha.includes(':')) continue;
       const r = linha.match(/^(.+?)\s*[—–-]\s*(\d+)\s*x(?:.*?R\$\s*([\d.]+(?:,\d\d)?))?/i);
       if (r) { // lista de fechamento já pronta
@@ -92,7 +92,7 @@
       const msg = 'Oi, ' + a.nome + '! Vôlei: ' + n + ' aula(s) em ' + mes.split('-').reverse().join('/') + '. Total em aberto: ' + brl(total) + '.';
       const zap = h('a', { href: 'https://wa.me/' + (a.fone ? '55' + a.fone : '') + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, 'Cobrar no WhatsApp');
       el.appendChild(caixa(
-        linha(h('b', {}, a.nome + ' · ' + n + 'x'), h('b', { style: { color: total ? 'var(--gold)' : 'var(--green)' } }, total ? brl(total) : '✅ pago')),
+        linha(h('b', {}, a.nome + ' · ' + n + 'x'), h('b', { style: { color: total ? 'var(--gold)' : 'var(--green)' } }, total ? brl(total) : 'pago')),
         h('div', { class: 'sm-t mut' }, m.manual[id] !== undefined ? 'Valor definido à mão' : n ? detalhe(n, m.tabela) : 'Saldo de meses anteriores'),
         h('div', { class: 'row', style: { marginTop: '8px' } },
           total ? btn('Recebi', () => {
@@ -108,7 +108,7 @@
     });
 
     el.appendChild(btn('Copiar lista do mês', () => copiar('VÔLEI – PAGAMENTO ' + mes.split('-').reverse().join('/') + '\n\n' +
-      ids.filter(id => aulas(m, id)).map(id => '- ' + db.alunos[id].nome + ' — ' + aulas(m, id) + 'x — ' + brl(valor(m, id)) + (deve(mes, id) ? '' : ' ✅')).join('\n')), 'pri'));
+      ids.filter(id => aulas(m, id)).map(id => '- ' + db.alunos[id].nome + ' — ' + aulas(m, id) + 'x — ' + brl(valor(m, id)) + (deve(mes, id) ? '' : ' (pago)')).join('\n')), 'pri'));
 
     const precos = m.tabela.map(([q, v]) => [campo({ type: 'number', min: 1 }, q), campo({ type: 'number', step: '0.5', min: 0 }, v / 100)]);
     precos.push([campo({ type: 'number', placeholder: 'novo: aulas' }), campo({ type: 'number', placeholder: 'R$' })]);
