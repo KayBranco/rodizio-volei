@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel · VôleiTime</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+<div id="app" style="max-width:720px"></div>
+<script src="ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  // A chave abaixo é pública. Quem protege os dados é o banco (supabase/painel.sql): só administradores passam.
+  const BASE = 'https://xnvhbmoywdpmbflkwxdq.supabase.co', CHAVE = 'sb_publishable_SmvfiYVdYVbXxCYcrQuydg_TWSsYEtl';
+  const { h, toast, confirmBox } = window.RV.UI, app = document.getElementById('app');
+  let token = sessionStorage.getItem('painel-token'), dados = null, busca = '';
+
+  async function api(caminho, corpo) {
+    const headers = { apikey: CHAVE, 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const r = await fetch(BASE + caminho, { method: 'POST', headers, body: JSON.stringify(corpo || {}) });
+    const txt = await r.text(), json = txt ? JSON.parse(txt) : null;
+    if (r.ok) return json;
+    if (token && r.status === 401) { sair(); throw new Error('Sessão expirada. Entre de novo.'); }
+    if (json && json.message === 'sem_permissao') { sair(); throw new Error('Esse usuário não é administrador.'); }
+    throw new Error((json && (json.message || json.msg || json.error_description)) || 'Erro ' + r.status);
+  }
+  const rpc = (nome, corpo) => api('/rest/v1/rpc/' + nome, corpo);
+  const tentar = async fn => { try { await fn(); } catch (e) { toast(e.message, true); } };
+  function sair() { token = null; dados = null; sessionStorage.removeItem('painel-token'); login(); }
+  async function carregar() { dados = await rpc('admin_dados'); desenhar(); }
+
+  function login() {
+    app.innerHTML = '';
+    const email = h('input', { type: 'email', placeholder: 'E-mail', autocomplete: 'username' });
+    const senha = h('input', { type: 'password', placeholder: 'Senha', autocomplete: 'current-password' });
+    app.appendChild(h('form', { style: { maxWidth: '360px', margin: '15vh auto', display: 'grid', gap: '10px' }, onsubmit: e => {
+      e.preventDefault();
+      tentar(async () => {
+        const s = await api('/auth/v1/token?grant_type=password', { email: email.value.trim(), password: senha.value });
+        token = s.access_token; sessionStorage.setItem('painel-token', token);
+        await carregar();
+      });
+    } }, h('h1', {}, 'Painel VôleiTime'), email, senha, h('button', { class: 'pri' }, 'Entrar')));
+  }
+
+  const dias = l => Math.ceil((Date.parse(l.expira_em) - Date.now()) / 864e5);
+  const cor = d => d <= 3 ? 'vermelho' : d <= 7 ? 'laranja' : d <= 14 ? 'amarelo' : 'verde';
+  const data = iso => new Date(iso).toLocaleDateString('pt-BR');
+  const zap = (fone, texto) => 'https://wa.me/' + (fone ? (fone.length <= 11 ? '55' : '') + fone : '') + '?text=' + encodeURIComponent(texto);
+  const planos = () => h('select', {}, dados.planos.map(p => h('option', { value: p.nome }, p.nome + ' · ' + p.dias + ' dias · ' + (p.centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))));
+
+  function desenhar(novo) {
+    app.innerHTML = '';
+    app.appendChild(h('div', { class: 'row sp' }, h('h1', {}, 'Licenças'), h('button', { class: 'sm ghost', onclick: sair }, 'Sair')));
+    if (novo) app.appendChild(h('div', { class: 'card', style: { margin: '12px 0', borderColor: 'var(--green)' } },
+      h('b', {}, 'Código de ' + novo.cliente + ': ' + novo.codigo),
+      h('div', { class: 'sm-t mut' }, 'Envie agora: por segurança, ele não aparece de novo.'),
+      h('div', { class: 'row', style: { marginTop: '8px' } },
+        h('a', { class: 'zap sm', style: { marginLeft: 0 }, target: '_blank', rel: 'noopener', href: zap(novo.fone, 'Olá, ' + novo.cliente + '! Seu código de acesso ao VôleiTime: ' + novo.codigo) }, 'Enviar no WhatsApp'))));
+
+    const nome = h('input', { placeholder: 'Nome do cliente' }), fone = h('input', { placeholder: 'Telefone com DDD', inputmode: 'tel' }), plano = planos();
+    const criar = h('button', { class: 'pri', onclick: () => tentar(async () => {
+      if (!nome.value.trim()) return toast('Informe o nome.', true);
+      criar.disabled = true;
+      try {
+        const n = { cliente: nome.value.trim(), fone: fone.value.replace(/\D/g, '') };
+        n.codigo = await rpc('admin_criar', { p_cliente: n.cliente, p_plano: plano.value, p_telefone: n.fone });
+        dados = await rpc('admin_dados'); desenhar(n);
+      } finally { criar.disabled = false; }
+    }) }, 'Gerar código');
+    app.appendChild(h('div', { class: 'card grid', style: { margin: '12px 0' } }, h('h3', {}, 'Novo cliente'), nome, fone, plano, criar));
+
+    const lista = h('div', { class: 'grid' });
+    const filtro = h('input', { placeholder: 'Buscar cliente', value: busca, oninput: () => { busca = filtro.value; listar(); }, style: { marginBottom: '12px' } });
+    function listar() {
+      lista.innerHTML = '';
+      const itens = dados.licencas.filter(l => l.cliente.toLowerCase().includes(busca.trim().toLowerCase()));
+      if (!itens.length) lista.appendChild(h('div', { class: 'empty' }, 'Nenhuma licença.'));
+      itens.forEach(l => {
+        const d = dias(l), vencida = d <= 0, sel = planos();
+        const acao = (rotulo, pergunta, fn, cls) => h('button', { class: cls || 'sm', onclick: () => confirmBox(pergunta, rotulo, () => tentar(async () => { await fn(); await carregar(); toast('Feito.'); })) }, rotulo);
+        lista.appendChild(h('div', { class: 'card' },
+          h('div', { class: 'row sp' }, h('b', {}, h('i', { class: 'sem-cor ' + cor(d), style: { marginRight: '8px' } }), l.cliente),
+            h('span', { class: 'sm-t mut' }, (vencida ? 'venceu em ' : 'vence em ') + data(l.expira_em) + (vencida ? '' : ' · ' + d + (d === 1 ? ' dia' : ' dias')))),
+          h('div', { class: 'sm-t mut' }, 'Aparelhos: ' + l.aparelhos + ' de ' + l.max_aparelhos + (l.telefone ? ' · ' + l.telefone : '')),
+          h('div', { class: 'row', style: { marginTop: '8px' } },
+            h('div', { style: { flex: '1 1 200px' } }, sel),
+            h('button', { class: 'sm pri', onclick: () => confirmBox('Renovar ' + l.cliente + ' no plano ' + sel.value + '?', 'Renovar', () => tentar(async () => { await rpc('admin_renovar', { p_id: l.id, p_plano: sel.value }); await carregar(); toast('Renovado.'); })) }, 'Renovar'),
+            h('a', { class: 'zap sm', style: { marginLeft: 0 }, target: '_blank', rel: 'noopener', href: zap(l.telefone, 'Olá, ' + l.cliente + '! Seu acesso ao VôleiTime ' + (vencida ? 'venceu' : 'vence') + ' em ' + data(l.expira_em) + '. Vamos renovar?') }, 'WhatsApp'),
+            l.aparelhos ? acao('Liberar aparelhos', 'Liberar os aparelhos de ' + l.cliente + '?', () => rpc('admin_liberar_aparelhos', { p_id: l.id })) : null,
+            vencida ? null : acao('Cancelar acesso', 'Cancelar o acesso de ' + l.cliente + ' agora?', () => rpc('admin_cancelar', { p_id: l.id }), 'sm dng'))));
+      });
+    }
+    listar();
+    app.appendChild(filtro); app.appendChild(lista);
+  }
+
+  if (token) tentar(carregar).then(() => { if (!dados) login(); }); else login();
+})();
+</script>
+</body>
+</html>

@@ -42,6 +42,17 @@ O app (exceto o tutorial) abre com um código de acesso, validado no Supabase.
 
 ---
 
+## Painel de licenças (`painel.html`)
+
+Tela do administrador para gerar, renovar e cancelar códigos, liberar aparelhos e ver quem está perto de vencer. Exige e-mail e senha.
+
+Configuração (uma vez):
+1. O SQL em `supabase/painel.sql` precisa estar aplicado no projeto do Supabase.
+2. Em **Authentication → Users**, crie o usuário administrador.
+3. No **SQL Editor**: `insert into public.admins select id from auth.users where email = 'SEU_EMAIL';`
+
+---
+
 ## Como usar o Tutorial Interativo
 
 Desenvolvido para ajudar iniciantes e praticantes a visualizarem **onde cada jogador se posiciona e como se movimenta** durante uma partida, sem precisar decorar tabelas estáticas.
