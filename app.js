@@ -32,6 +32,7 @@
     let name = 'notfound', params = {};
     for (const [re, n, fn] of ROUTES) { const m = path.match(re); if (m) { name = n; params = fn ? fn(m) : {}; break; } }
     const app = document.getElementById('app'); app.innerHTML = '';
+    if (RV.bloqueio && RV.bloqueio(app)) return;
     window.scrollTo(0, 0);
     if (name === 'home') return home(app);
     const title = TITLES[name] ? TITLES[name](params) : 'Página não encontrada';
@@ -56,6 +57,7 @@
   }
   function home(app) {
     const d = D.D(), live = D.liveMatch(), season = D.activeSeason();
+    if (RV.avisoAcesso) app.appendChild(RV.avisoAcesso());
     app.appendChild(h('div', { class: 'hero' }, h('div', { class: 'logo' }, '🏐'),
       h('div', {}, h('h1', {}, 'Rodízio de Vôlei'), h('div', { class: 'mut' }, 'Treinos, jogos, equipes e estatísticas · ', h('span', { class: 'pill' }, season ? season.name : '')))));
     if (live) {
