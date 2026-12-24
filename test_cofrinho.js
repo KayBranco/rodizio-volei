@@ -40,4 +40,12 @@ caso(['Thiago N'], 'Thiago', 'novo', {}, ['thiago n']);
 // preços
 const t = [[1, 800], [4, 3000], [8, 5000]];
 [0, 800, 1600, 2400, 3000, 3800, 4600, 5000, 5000, 5800].forEach((v, i) => { assert.strictEqual(calcular(i, t), v); n++; });
+// excluir aluno: só de um mês ou de tudo
+const mk = () => ({ datas: { d: ['ana', 'bia'] }, extra: { ana: 2 }, manual: { ana: 100 }, pago: { ana: 100 }, resolvidos: { 'd|a': 'ana' } });
+const banco = () => ({ alunos: { ana: { nome: 'Ana' }, bia: { nome: 'Bia' } }, meses: { '2026-11': mk(), '2026-12': mk() }, apelidos: { aninha: 'ana' }, duvidas: [{ ids: ['ana', 'bia'] }] });
+const b1 = banco(); global.window.RV.apagarAluno(b1, 'ana', '2026-12');
+assert.deepStrictEqual(b1.meses['2026-12'], { datas: { d: ['bia'] }, extra: {}, manual: {}, pago: {}, resolvidos: {} }); n++;
+assert.ok(b1.alunos.ana && b1.meses['2026-11'].pago.ana === 100); n++;
+const b2 = banco(); global.window.RV.apagarAluno(b2, 'ana');
+assert.ok(!JSON.stringify(b2).includes('"ana"') && b2.alunos.bia); n++;
 console.log(n + ' verificações OK');

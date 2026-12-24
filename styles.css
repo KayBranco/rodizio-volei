@@ -130,3 +130,24 @@ a.zap.sm{min-height:36px;padding:6px 12px;font-size:13px;margin-left:auto}
 .sem-dica span{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--mut)}
 .sem-dica span.atual{color:var(--txt);font-weight:700}
 .sem.aberto .sem-dica{display:block}
+
+/* cartões e gráficos */
+.bar{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:4px 0 8px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:99px}
+.bar i.ok{background:#22c55e}.bar i.a{background:#64748b}
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:6px;margin:10px 0;text-align:center}
+.numeros div{background:var(--panel2);border-radius:10px;padding:6px 2px}
+.numeros b{display:block;font-size:19px}.numeros span{font-size:11px;color:var(--mut)}
+.evo{display:grid;grid-template-columns:minmax(24px,auto) 1fr auto;align-items:center;gap:8px;font-size:12px;color:inherit;text-decoration:none}
+.evo .bar{margin:5px 0}
+
+/* cofrinho: arrastar para excluir */
+.desliza{position:relative;margin-bottom:12px;border-radius:var(--r)}
+.desliza>div{position:relative;margin-bottom:0!important;touch-action:pan-y;transition:transform .18s}
+.desliza>.apagar{position:absolute;top:0;bottom:0;right:0;width:88px;visibility:hidden;background:#b91c1c;border-color:#b91c1c;color:#fff;font-weight:700}
+.desliza.aberto>.apagar{visibility:visible}
+button.x-nome{color:var(--mut);min-width:36px;min-height:36px;flex:none}
+button.pri.dng{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.li:has(.li-acoes){flex-wrap:wrap}
+.li:has(.li-acoes)>.grow{min-width:180px}
+.li-acoes{display:flex;gap:8px;margin-left:auto}

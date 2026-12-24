@@ -13,11 +13,12 @@
     [/^equipes$/, 'teams'],
     [/^equipes\/([\w-]+)$/, 'team', m => ({ id: m[1] })],
     [/^atletas$/, 'athletes'],
+    [/^atleta\/([\w-]+)$/, 'athlete', m => ({ id: m[1] })],
     [/^estatisticas$/, 'stats'],
     [/^cofrinho$/, 'cofrinho'],
     [/^resumo\/([\w-]+)$/, 'summary', m => ({ id: m[1] })]
   ];
-  const TITLES = { cofrinho: () => 'Cofrinho', setup: p => (p.mode === 'treino' ? 'Modo Treino' : 'Modo Jogo'), teams: () => 'Minhas Equipes', team: () => 'Equipe', athletes: () => 'Atletas', stats: () => 'Estatísticas e Temporadas', live: () => 'Partida', summary: () => 'Resumo da partida' };
+  const TITLES = { cofrinho: () => 'Cofrinho', setup: p => (p.mode === 'treino' ? 'Modo Treino' : 'Modo Jogo'), teams: () => 'Minhas Equipes', team: () => 'Equipe', athletes: () => 'Atletas', athlete: () => 'Ficha do atleta', stats: () => 'Estatísticas e Temporadas', live: () => 'Partida', summary: () => 'Resumo da partida' };
 
   // cada tela pode registrar uma função de limpeza (timers, atalhos de teclado)
   let cleanup = null;
@@ -72,7 +73,7 @@
       tile('users', 'Minhas Equipes', d.teams.length + ' equipe(s) · quadra e areia', '#/equipes'),
       tile('user', 'Atletas', d.athletes.length + ' atleta(s) · função, número e status', '#/atletas'),
       tile('chart', 'Estatísticas e Temporadas', d.matches.filter(m => m.finished).length + ' registro(s) finalizados', '#/estatisticas'),
-      tile('book', 'Tutorial e Aprendizado', 'Rodízio 5-1, 4-2, 6-2 e vôlei de areia, animado.', 'tutorial.html'),
+      tile('book', 'Tutorial e Aprendizado', 'Rodízio 5-1, 4-2, 6-2, 6-0 e vôlei de areia, animado.', 'tutorial.html'),
       h('a', { class: 'tile', href: '#/cofrinho' }, porco(), h('b', {}, 'Cofrinho'), h('span', {}, 'Presença, planos e pagamentos'))));
     const fileIn = h('input', { type: 'file', accept: 'application/json,.json', style: { display: 'none' }, onchange: e => {
       const f = e.target.files[0]; if (!f) return;

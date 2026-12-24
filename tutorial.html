@@ -184,7 +184,11 @@ const SYSTEMS={
  '4-2':{libero:false,
   roster:[R('S1','S','LEV1','Levantador 1'),R('S2','S','LEV2','Levantador 2'),R('H1','H','AT1','Atacante 1'),R('H2','H','AT2','Atacante 2'),R('H3','H','AT3','Atacante 3'),R('H4','H','AT4','Atacante 4')],
   start:{1:'S1',2:'H1',3:'H2',4:'S2',5:'H3',6:'H4'},
-  text:'2 levantadores e 4 atacantes. Quem levanta é o levantador que está na REDE; só 2 atacantes ficam na rede com ele. É o sistema mais simples, bom para quem está começando.'}
+  text:'2 levantadores e 4 atacantes. Quem levanta é o levantador que está na REDE; só 2 atacantes ficam na rede com ele. É um sistema simples, bom para quem está começando.'},
+ '6-0':{libero:false,
+  roster:[1,2,3,4,5,6].map(n=>R('A'+n,'H','J'+n,'Jogador '+n)),
+  start:{1:'A1',2:'A2',3:'A3',4:'A4',5:'A5',6:'A6'},
+  text:'Não há levantador fixo: todos levantam e todos atacam. Aqui, quem chega em P3 (meio da rede) levanta, e a cada rodízio a função passa para outro. É diferente do 6-2, que tem 2 levantadores fixos levantando do fundo. É o mais indicado para iniciantes. (Alguns times usam P2 para levantar.)'}
 };
 const COLORS={S:'#2dd4bf',OH:'#4f8cff',MB:'#a78bfa',OP:'#38bdf8',H:'#4f8cff',L:'#e2e8f0',B1:'#4f8cff',B2:'#2dd4bf'};
 const ORDER=[1,6,5,4,3,2];
@@ -204,6 +208,7 @@ function getLineup(sysKey,rot,lib){
 }
 function activeSetter(sysKey,list){
  const ss=list.filter(p=>p.role==='S');
+ if(sysKey==='6-0')return list.find(p=>p.slot===3);
  if(sysKey==='5-1')return ss[0];
  if(sysKey==='6-2')return ss.find(p=>!p.front);
  return ss.find(p=>p.front);
@@ -221,6 +226,7 @@ const ST=[6.9,0.9],LEFT=[1.2,3.2],MID=[4.5,3.4],RIGHT=[8.2,3.2],RANK={4:0,3:1,2:
 function attackPos(p,list,setter,sysKey){
  if(p===setter)return ST;
  if(!p.front)return COVER[p.slot];
+ if(sysKey==='6-0')return p.slot===4?LEFT:RIGHT;
  if(sysKey==='4-2'){const f=list.filter(q=>q.front&&q!==setter).sort((a,b)=>RANK[a.slot]-RANK[b.slot]);return f[0]===p?LEFT:MID;}
  if(p.role==='OH')return LEFT;
  if(p.role==='MB')return MID;
@@ -454,7 +460,7 @@ function saveState(){
 function loadState(str){
  const q=new URLSearchParams(String(str||'').replace(/^#/,''));
  const c=q.get('c');if(c==='indoor'||c==='beach')S.court=c;
- const s=q.get('s');if(['5-1','4-2','6-2'].includes(s))S.sys=s;
+ const s=q.get('s');if(['5-1','4-2','6-2','6-0'].includes(s))S.sys=s;
  const r=+q.get('r');if(r>=1&&r<=6)S.rot=r;
  const m=q.get('m');if(m==='recv'||m==='serve')S.mode=m;
  const w=q.get('w');if(w==='me'||w==='partner')S.who=w;
@@ -658,7 +664,8 @@ function renderAll(list,setter,kind){
  const meR=SYSTEMS[S.sys].roster.find(r=>r.id===S.me);
  const role=S.me==='LIB'?'L':meR.role;
  let desc=DESC[kind];if(kind==='atk')desc=S.mode==='recv'?DESC.atkR:DESC.atkS;
- const tip=(TIPS[role]||{})[kind==='serve'||kind==='base'?'def':kind]||'';
+ const tk=kind==='serve'||kind==='base'?'def':kind;
+ const tip=S.sys==='6-0'&&setter&&setter.id===S.me?{recv:'Nesta rotação é você quem levanta: fique perto da rede e não receba o saque.',def:'Nesta rotação você está no meio da rede: bloqueie e, se a bola for defendida, levante.',atk:'Você levanta: chegue perto da rede e coloque a bola para o atacante em melhor situação.'}[tk]:(TIPS[role]||{})[tk]||'';
  const baseTip=kind==='base'?'Confira sempre onde você está na ordem de rotação: o árbitro confere!':(kind==='serve'?'Se você está em P1, você saca. Quem está na rede se prepara para bloquear.':'');
  $('#info').innerHTML=`<h2>Passo ${S.step+1}/${stepsOf().length} · ${stepsOf()[S.step].name}</h2><p style="margin:4px 0">${desc}</p><div class="note" id="note"></div>
  <h3>Você: ${me.name}</h3><p style="margin:4px 0">${me.line}</p>
@@ -726,7 +733,7 @@ function setMode(v){stopPlay();S.mode=v;goStep(0);}
 function setWho(v){stopPlay();S.who=v;goStep(0);}
 
 segment($('#tabs'),[['indoor','🏐 Quadra (6x6)'],['beach','🏖️ Areia (2x2)']],()=>S.court,setCourt);
-segment($('#segSys'),[['5-1','5-1'],['4-2','4-2'],['6-2','6-2']],()=>S.sys,setSys);
+segment($('#segSys'),[['5-1','5-1'],['4-2','4-2'],['6-2','6-2'],['6-0','6-0']],()=>S.sys,setSys);
 segment($('#segRot'),[1,2,3,4,5,6].map(n=>[n,'R'+n]),()=>S.rot,setRot);
 segment($('#segWho'),[['me','Eu'],['partner','Meu parceiro']],()=>S.who,setWho);
 $('#chkLib').onchange=e=>{stopPlay();S.libero=e.target.checked;goStep(0);};

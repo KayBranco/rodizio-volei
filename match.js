@@ -20,7 +20,7 @@
     }
     const ANON = 'anon';
     // conf por time: sys, rot, lineup[], bench[], libero
-    const S = { modality: 'quadra', team: { home: null, away: null }, anonName: 'Adversário', roles: {}, conf: { home: {}, away: {} }, first: 'home', target: 25, season: D.activeSeason().id };
+    const S = { modality: 'quadra', team: { home: null, away: null }, anonName: 'Adversário', roles: {}, conf: { home: {}, away: {} }, first: 'home', target: 25, goal: '', goalN: 20, season: D.activeSeason().id };
     const box = h('div', {}); root.appendChild(box);
     const isAnon = t => S.team[t] === ANON;
     // função efetiva NESTA partida: a escolhida aqui, senão a do cadastro (o cadastro não muda)
@@ -43,8 +43,8 @@
     function pickTeams() {
       const ts = d0.teams.filter(t => t.modality === S.modality);
       if (!ts.find(t => t.id === S.team.home)) S.team.home = ts[0] ? ts[0].id : null;
-      if (S.team.away !== ANON || mode === 'treino') {
-        if (!ts.find(t => t.id === S.team.away) || S.team.away === S.team.home) S.team.away = (ts.find(t => t.id !== S.team.home) || {}).id || (mode === 'jogo' ? ANON : null);
+      if (S.team.away !== ANON) {
+        if (!ts.find(t => t.id === S.team.away) || S.team.away === S.team.home) S.team.away = (ts.find(t => t.id !== S.team.home) || {}).id || ANON;
       }
       ['home', 'away'].forEach(t => { S.conf[t] = Object.assign({ sys: '5-1', rot: 1 }, { sys: S.conf[t].sys || '5-1', rot: S.conf[t].rot || 1 }); autofill(t); });
     }
@@ -57,7 +57,7 @@
       if (!L || !D.MODALITIES[L.modality] || !L.team || !L.conf) return false;
       for (const t of ['home', 'away']) {
         const id = L.team[t];
-        if (id === ANON) { if (mode !== 'jogo') return false; continue; }
+        if (id === ANON) continue;
         const tm = D.find('teams', id); if (!tm || tm.modality !== L.modality) return false;
         const c = L.conf[t]; if (!c) return false;
         const ids = (c.lineup || []).concat(c.bench || [], c.libero ? [c.libero] : []);
@@ -157,11 +157,11 @@
         box.appendChild(h('div', { class: 'banner row sp', style: { marginBottom: '12px' } }, h('div', {}, h('b', {}, 'Repetir a última configuração'), h('div', { class: 'sm-t mut' }, nm('home') + ' × ' + nm('away') + ' · ' + D.MODALITIES[L.modality])),
           h('button', { class: 'pri', onclick: () => { applyLast(L); keepScroll(draw); } }, 'Usar')));
       }
-      const ts = d0.teams.filter(t => t.modality === S.modality), minTeams = mode === 'treino' ? 2 : 1;
+      const ts = d0.teams.filter(t => t.modality === S.modality), minTeams = 1;
       const modSel = h('select', { onchange: () => { S.modality = modSel.value; S.team.home = S.team.away = null; pickTeams(); keepScroll(draw); } }, Object.keys(D.MODALITIES).map(k => opt(k, D.MODALITIES[k], S.modality === k)));
       box.appendChild(h('div', { class: 'card' }, field('Modalidade', modSel)));
       if (ts.length < minTeams) {
-        box.appendChild(h('div', { class: 'empty', style: { marginTop: '12px' } }, mode === 'treino' ? 'O treino precisa de 2 equipes de ' + D.MODALITIES[S.modality].toLowerCase() + ' (a sua e a do adversário). Há ' + ts.length + ' cadastrada(s).' : 'Cadastre pelo menos a sua equipe de ' + D.MODALITIES[S.modality].toLowerCase() + '. O adversário pode ficar sem cadastro.',
+        box.appendChild(h('div', { class: 'empty', style: { marginTop: '12px' } }, 'Cadastre pelo menos a sua equipe de ' + D.MODALITIES[S.modality].toLowerCase() + '. O adversário pode ficar sem cadastro.',
           h('div', { style: { marginTop: '10px' } }, h('button', { class: 'pri', onclick: () => RV.go('equipes') }, 'Ir para Minhas Equipes'))));
         return;
       }
@@ -172,7 +172,7 @@
         const onSelect = id => {
           if (isHome) {
             S.team.home = id;
-            if (S.team.away === S.team.home) S.team.away = (ts.find(x => x.id !== S.team.home) || {}).id || (mode === 'jogo' ? ANON : null);
+            if (S.team.away === S.team.home) S.team.away = (ts.find(x => x.id !== S.team.home) || {}).id || ANON;
             pickTeams();
           } else {
             S.team.away = id;
@@ -180,10 +180,10 @@
           }
           keepScroll(draw);
         };
-        const useDropdown = list.length + (!isHome && mode === 'jogo' ? 1 : 0) > 4;
+        const useDropdown = list.length + (!isHome ? 1 : 0) > 4;
         if (useDropdown) {
           const opts = list.map(tm => opt(tm.id, tm.name + ' (' + D.teamAthletes(tm.id).length + ' atletas)', S.team[t] === tm.id));
-          if (!isHome && mode === 'jogo') opts.push(opt(ANON, 'Sem cadastro (só o nome)', S.team.away === ANON));
+          if (!isHome) opts.push(opt(ANON, 'Sem cadastro (só o nome)', S.team.away === ANON));
           const sel = h('select', { onchange: () => onSelect(sel.value) }, opts);
           return h('div', { class: 'card' }, field(title, sel));
         }
@@ -200,7 +200,7 @@
             h('span', { class: 'team-pick-name' }, tm.name),
             h('span', { class: 'pill' }, cnt + ' atl.'));
         });
-        if (!isHome && mode === 'jogo') {
+        if (!isHome) {
           const active = S.team.away === ANON;
           pills.push(h('button', {
             type: 'button',
@@ -222,7 +222,10 @@
       const fs = h('select', { onchange: () => { S.first = fs.value; } }, opt('home', nameOf('home'), S.first === 'home'), opt('away', nameOf('away'), S.first === 'away'));
       const seas = h('select', { onchange: () => { S.season = seas.value; } }, D.D().seasons.map(s => opt(s.id, s.name, S.season === s.id)));
       const tgt = h('input', { type: 'number', min: 1, max: 99, value: S.target, oninput: () => { S.target = Number(tgt.value) || 25; } });
-      box.appendChild(h('div', { class: 'card', style: { marginTop: '12px' } }, h('div', { class: 'grid g2' }, field('Quem saca primeiro', fs), field('Temporada', seas), mode === 'treino' ? field('Meta de pontos do treino (referência)', tgt) : null),
+      const goalSel = h('select', { onchange: () => { S.goal = goalSel.value; } }, opt('', 'Sem objetivo', !S.goal), Object.entries(E.GOALS).map(([k, g]) => opt(k, g.label, S.goal === k)));
+      const goalN = h('input', { type: 'number', min: 1, max: 999, value: S.goalN, oninput: () => { S.goalN = Number(goalN.value) || 20; } });
+      box.appendChild(h('div', { class: 'card', style: { marginTop: '12px' } }, h('div', { class: 'grid g2' }, field('Quem saca primeiro', fs), field('Temporada', seas), mode === 'treino' ? field('Meta de pontos do treino (referência)', tgt) : null,
+        mode === 'treino' ? field('Objetivo do treino', goalSel) : null, mode === 'treino' ? field('Quantidade do objetivo', goalN) : null),
         h('p', { class: 'sm-t mut', style: { margin: '8px 0 0' } }, S.modality === 'areia'
           ? 'Areia: 2 atletas por dupla, sem substituições e sem rodízio. O saque alterna entre os dois a cada vez que a dupla recupera o saque. Sets de 21 (o 3º de 15), diferença de 2, melhor de 3.'
           : 'Quadra: P1 é o sacador. Quem ganha o rally sacando pontua e continua sacando, sem rodar; quem recebe e ganha pontua, assume o saque e gira um posto no sentido horário. Sets de 25 (o 5º de 15), diferença de 2, melhor de 5.')));
@@ -232,6 +235,7 @@
 
     function start() {
       const n = need(), cfg = { modality: S.modality, mode, target: S.target, firstServe: S.first, teams: {} };
+      if (mode === 'treino' && S.goal) cfg.goal = { k: S.goal, n: Math.max(1, Math.round(S.goalN)) };
       const snapshot = { teams: {}, players: {} };
       for (const t of ['home', 'away']) {
         const c = S.conf[t];
@@ -320,6 +324,21 @@
     const keepSel = () => { try { const v = localStorage.getItem(KEEP); return v == null ? isTrain : v === '1'; } catch (e) { return isTrain; } };
     const setKeep = v => { try { localStorage.setItem(KEEP, v ? '1' : '0'); } catch (e) { /* noop */ } };
     function persist() { D.saveMatch(); }
+    const fast = () => { try { return localStorage.getItem('rv2:fast') === '1'; } catch (e) { return false; } };
+    function timeoutDialog() {
+      const body = h('div', { class: 'grid' }, ['home', 'away'].map(t => {
+        const err = E.validate(R.st, { type: 'timeout', team: t });
+        const resta = isTrain ? '' : ' · restam ' + (E.maxTimeouts(cfg) - R.st.cur.teams[t].timeouts);
+        return h('button', { disabled: !!err, onclick: () => { if (add({ type: 'timeout', team: t })) { m.close(); refresh(); countdown(snap.teams[t].name); } } }, snap.teams[t].name + resta);
+      }));
+      const m = modal('Pedido de tempo', body, [{ label: 'Cancelar' }]);
+    }
+    function countdown(name) {
+      let left = 30;
+      const n = h('div', { style: { fontSize: '56px', fontWeight: 900, textAlign: 'center' } }, left);
+      modal('Tempo: ' + name, n, [{ label: 'Voltar ao jogo', cls: 'pri', fn: () => clearInterval(timer) }]);
+      const timer = setInterval(() => { left--; n.textContent = left > 0 ? left : 'Fim!'; if (left <= 0) { clearInterval(timer); try { navigator.vibrate(200); } catch (e) { /* noop */ } } }, 1000);
+    }
     function add(ev) {
       const e = Object.assign({ id: D.uid('e'), ts: Date.now(), source: 'manual', videoTime: null, confidence: null }, ev);
       const test = E.replay(cfg, rec.events.concat([e]));
@@ -356,6 +375,7 @@
 
     function desc(ev) {
       if (ev.type === 'nextSet') return 'Início do set';
+      if (ev.type === 'timeout') return 'Pedido de tempo (' + snap.teams[ev.team].name + ')';
       if (ev.type === 'sub') return 'Substituição: sai ' + nameOf(ev.out) + ', entra ' + nameOf(ev.in) + ' (' + snap.teams[ev.team].name + ')';
       const a = E.ACTIONS[ev.action];
       return a.label + ' — ' + (ev.athleteId ? '#' + snap.players[ev.athleteId].number + ' ' + nameOf(ev.athleteId) : snap.teams[ev.team].name);
@@ -396,6 +416,12 @@
 
     function drawBanner() {
       const st = R.st; banner.innerHTML = '';
+      if (cfg.goal && E.GOALS[cfg.goal.k]) {
+        const g = E.GOALS[cfg.goal.k], v = E.goalValue(st, 'home', cfg.goal.k), n = cfg.goal.n;
+        banner.appendChild(h('div', { class: 'card', style: { marginBottom: '10px' } },
+          h('div', { class: 'row sp' }, h('b', {}, 'Objetivo: ' + g.label), h('span', {}, v + ' de ' + n + (v >= n ? ' ✅' : ''))),
+          h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': v, 'aria-valuemax': n }, h('i', { class: v >= n ? 'ok' : '', style: { width: Math.min(100, v / n * 100) + '%' } }))));
+      }
       if (st.phase === 'setEnd') {
         const last = st.done[st.done.length - 1];
         banner.appendChild(h('div', { class: 'banner row sp' }, h('div', {}, h('b', {}, 'Set ' + last.no + ' encerrado: ' + last.home + '–' + last.away), h('div', { class: 'sm-t mut' }, 'Vencedor: ' + snap.teams[last.winner].name)),
@@ -417,14 +443,16 @@
         h('button', { class: 'sm', 'aria-label': 'Fechar', onclick: () => { sel = null; court.select(null); drawSheet(); } }, 'Fechar')));
       sheet.appendChild(h('label', { class: 'sm-t mut', style: { display: 'flex', gap: '6px', alignItems: 'center', margin: '6px 0 0' } },
         h('input', { type: 'checkbox', style: { width: 'auto', minHeight: 0 }, checked: keepSel(), onchange: e => setKeep(e.target.checked) }), 'Manter o atleta selecionado após registrar'));
-      GROUPS.forEach(([title, keys]) => {
+      sheet.appendChild(h('label', { class: 'sm-t mut', style: { display: 'flex', gap: '6px', alignItems: 'center', margin: '6px 0 0' } },
+        h('input', { type: 'checkbox', style: { width: 'auto', minHeight: 0 }, checked: fast(), onchange: e => { try { localStorage.setItem('rv2:fast', e.target.checked ? '1' : '0'); } catch (err) { /* noop */ } drawSheet(); } }), 'Modo rápido (só os botões mais usados)'));
+      (fast() ? [['Mais usados', ['ace', 'serve_err', 'atk_ok', 'atk_err', 'block', 'dig']]] : GROUPS).forEach(([title, keys]) => {
         sheet.appendChild(h('div', { class: 'lbl mut sm-t', style: { margin: '8px 0 4px' } }, title));
         sheet.appendChild(h('div', { class: 'act' }, keys.map(k => {
           const a = E.ACTIONS[k], err = E.validate(st, { type: 'action', team: sel.team, athleteId: sel.id, action: k });
           return h('button', { disabled: !!err, title: err || '', class: a.pts === 'opp' ? 'dng' : '', onclick: () => { if (add({ type: 'action', team: sel.team, athleteId: sel.id, action: k })) { toast(a.label + ' — ' + pl.name); if (!keepSel()) { sel = null; court.select(null); } refresh(); } } }, a.short);
         })));
       });
-      sheet.appendChild(h('p', { class: 'sm-t mut hint-t', style: { margin: '8px 0 0' } }, 'Ações que dão ponto (ace, ataque +, bloqueio, ponto) marcam para a equipe do atleta. Erros (saque, ataque, recepção) dão o ponto ao adversário. Botões apagados não valem agora: saque só do sacador, recepção só de quem recebe.'));
+      if (!fast()) sheet.appendChild(h('p', { class: 'sm-t mut hint-t', style: { margin: '8px 0 0' } }, 'Ações que dão ponto (ace, ataque +, bloqueio, ponto) marcam para a equipe do atleta. Erros (saque, ataque, recepção) dão o ponto ao adversário. Botões apagados não valem agora: saque só do sacador, recepção só de quem recebe.'));
     }
 
     function drawCtrl() {
@@ -432,6 +460,7 @@
       const st = R.st, active = st.phase === 'playing' || st.phase === 'treino';
       ctrl.appendChild(h('button', { disabled: !rec.events.length, onclick: undo }, '↶ Desfazer'));
       if (!isBeach) ctrl.appendChild(h('button', { disabled: !active, onclick: subDialog }, '⇄ Substituição'));
+      ctrl.appendChild(h('button', { disabled: !active, onclick: timeoutDialog }, '⏱ Tempo'));
       ctrl.appendChild(h('button', { class: 'pri', onclick: () => {
         const msg = isTrain ? 'Finalizar o treino e salvar os registros?' : (st.phase === 'over' ? 'Finalizar e salvar a partida?' : 'A partida ainda não terminou. Encerrar agora e salvar como está?');
         confirmBox(msg, 'Finalizar', () => finish());

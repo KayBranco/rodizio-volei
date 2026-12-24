@@ -45,10 +45,10 @@
     } }]);
   }
 
-  function importAthletesModal(teamId, after) {
+  function importAthletesModal(teamId, after, texto) {
     let curTeamId = teamId || (D.D().teams[0] || {}).id;
     let step = 1;
-    let rawText = '';
+    let rawText = texto || '';
     let rows = [];
     let bulkRole = 'Ponteiro';
 
@@ -257,12 +257,32 @@
     return s.games + ' registro(s) · ' + s.points + ' ponto(s)';
   }
 
+  const semAcento = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function busca(root) {
+    const i = h('input', { type: 'search', placeholder: 'Buscar atleta pelo nome', 'aria-label': 'Buscar atleta', style: { marginBottom: '10px' }, oninput: () => {
+      const q = semAcento(i.value.trim());
+      root.querySelectorAll('[data-nome]').forEach(e => { e.style.display = e.getAttribute('data-nome').includes(q) ? '' : 'none'; });
+    } });
+    return i;
+  }
+  // alunos do cofrinho que ainda não são atletas desta equipe; a lista é revisada antes de importar
+  function trazerDoCofrinho(teamId, after) {
+    let alunos = [];
+    try { alunos = Object.values(JSON.parse(localStorage.getItem('rv-cofrinho')).alunos || {}); } catch (e) { /* cofrinho vazio */ }
+    const ja = new Set(D.teamAthletes(teamId).map(a => semAcento(a.name)));
+    const novos = alunos.map(a => String(a.nome).replace(/[;,]/g, ' ').trim()).filter(n => n && !ja.has(semAcento(n)));
+    if (!novos.length) return toast(alunos.length ? 'Todos os alunos do cofrinho já estão nesta equipe.' : 'O cofrinho ainda não tem alunos.', true);
+    importAthletesModal(teamId, after, novos.join('\n'));
+  }
+
   function athleteRow(a, team, rerender) {
-    return h('div', { class: 'li' },
+    return h('div', { class: 'li', 'data-nome': semAcento(a.name) },
       h('span', { class: 'num', style: { borderColor: team ? team.color : '' } }, a.number),
       h('div', { class: 'grow' }, h('b', {}, a.name), h('div', { class: 'sm-t mut' }, roleLabel(a) + (team ? ' · ' + team.name : '')), h('div', { class: 'sm-t mut' }, summaryLine(a.id))),
-      h('button', { class: 'sm', onclick: () => athleteForm(a, a.teamId, rerender) }, 'Editar'),
-      h('button', { class: 'sm dng', onclick: () => confirmBox('Excluir ' + a.name + '? O histórico de partidas já registradas é mantido.', 'Excluir', () => { D.remove('athletes', a.id); toast('Atleta excluído.'); rerender(); }) }, 'Excluir'));
+      h('div', { class: 'li-acoes' },
+        h('button', { class: 'sm pri', onclick: () => RV.go('atleta/' + a.id) }, 'Ficha'),
+        h('button', { class: 'sm', onclick: () => athleteForm(a, a.teamId, rerender) }, 'Editar'),
+        h('button', { class: 'sm dng', onclick: () => confirmBox('Excluir ' + a.name + '? O histórico de partidas já registradas é mantido.', 'Excluir', () => { D.remove('athletes', a.id); toast('Atleta excluído.'); rerender(); }) }, 'Excluir')));
   }
 
   RV.Screens.teams = function (root) {
@@ -298,9 +318,11 @@
       root.appendChild(h('div', { class: 'row sp' }, h('h2', { style: { margin: '6px 0' } }, 'Elenco'),
         h('div', { class: 'row' },
           h('button', { onclick: () => importAthletesModal(t.id, draw) }, 'Importar lista'),
+          h('button', { onclick: () => trazerDoCofrinho(t.id, draw) }, 'Trazer do cofrinho'),
           h('button', { class: 'pri', onclick: () => athleteForm(null, t.id, draw) }, '+ Novo atleta'))));
       if (tit.length < need) root.appendChild(h('div', { class: 'sm-t', style: { color: 'var(--gold)', marginBottom: '8px' } }, 'Titulares: ' + tit.length + ' de ' + need + '. Para jogar, a escalação precisa de ' + need + ' atletas (' + (t.modality === 'areia' ? 'dupla' : '6 em quadra') + ').'));
       if (!ath.length) return root.appendChild(h('div', { class: 'empty' }, 'Sem atletas ainda. Adicione ' + need + ' ou mais.'));
+      if (ath.length) root.appendChild(busca(root));
       const sec = (title, arr) => arr.length ? h('div', { class: 'card', style: { marginBottom: '12px' } }, h('h3', {}, title + ' (' + arr.length + ')'), h('div', { class: 'list' }, arr.map(a => athleteRow(a, t, draw)))) : null;
       [sec('Titulares', tit), sec('Reservas', res)].forEach(x => { if (x) root.appendChild(x); });
     }
@@ -319,6 +341,7 @@
           h('button', { class: 'pri', onclick: () => { if (!d.teams.length) { toast('Crie uma equipe primeiro.', true); return RV.go('equipes'); } athleteForm(null, filter === 'all' ? null : filter, draw); } }, '+ Novo atleta'))));
       const list = d.athletes.filter(a => filter === 'all' || a.teamId === filter).sort((x, y) => x.teamId.localeCompare(y.teamId) || x.number - y.number);
       if (!list.length) return root.appendChild(h('div', { class: 'empty' }, d.teams.length ? 'Nenhum atleta aqui ainda.' : 'Crie uma equipe em "Minhas Equipes" para cadastrar atletas.'));
+      root.appendChild(busca(root));
       root.appendChild(h('div', { class: 'card list' }, list.map(a => athleteRow(a, D.find('teams', a.teamId), draw))));
     }
     draw();

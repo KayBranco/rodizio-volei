@@ -96,6 +96,53 @@
     const l = m.datas[data] || (m.datas[data] = []);
     if (!l.includes(id)) { l.push(id); delete m.manual[id]; }
   }
+  // apaga um aluno: só de um mês (k = 'AAAA-MM') ou de tudo (sem k)
+  function apagar(dados, id, k) {
+    (k ? [k] : Object.keys(dados.meses)).forEach(mk => {
+      const m = dados.meses[mk]; if (!m) return;
+      Object.keys(m.datas).forEach(d => { m.datas[d] = m.datas[d].filter(x => x !== id); });
+      delete m.extra[id]; delete m.manual[id]; delete m.pago[id];
+      Object.keys(m.resolvidos || {}).forEach(c => { if (m.resolvidos[c] === id) delete m.resolvidos[c]; });
+    });
+    if (k) return;
+    delete dados.alunos[id];
+    Object.keys(dados.apelidos || {}).forEach(a => { if (dados.apelidos[a] === id) delete dados.apelidos[a]; });
+    (dados.duvidas || []).forEach(d => { d.ids = d.ids.filter(x => x !== id); });
+  }
+  const temOutrosMeses = (dados, id, k) => Object.keys(dados.meses).some(mk => {
+    const m = dados.meses[mk];
+    return mk !== k && (m.extra[id] || m.pago[id] || m.manual[id] !== undefined || Object.values(m.datas).some(l => l.includes(id)));
+  });
+  function pedirExclusao(id, re) {
+    const nome = db.alunos[id].nome, k = mes, outros = temOutrosMeses(db, id, k);
+    const feito = (chaveMes, msg) => () => { apagar(db, id, chaveMes); salvar(); re(); toast(msg); };
+    RV.UI.modal('Excluir ' + nome + '?', h('p', { class: 'mut' }, outros
+      ? 'Este nome tem registros em outros meses. Você pode tirar só deste mês (' + k.split('-').reverse().join('/') + ') ou apagar de vez, com todas as presenças e pagamentos. Apagar de vez não dá para desfazer.'
+      : 'O nome, as presenças e os pagamentos dele serão apagados. Não dá para desfazer.'), [
+      { label: 'Cancelar' },
+      outros ? { label: 'Só deste mês', fn: feito(k, nome + ' saiu deste mês.') } : null,
+      { label: outros ? 'Apagar de vez' : 'Excluir', cls: 'pri dng', fn: feito(null, nome + ' foi excluído.') }
+    ].filter(Boolean));
+  }
+  // arrastar o cartão para a esquerda mostra o botão Excluir (toque); o ✕ no cartão faz o mesmo
+  function deslizavel(cartao, excluir) {
+    const L = 96, fundo = h('button', { class: 'apagar', tabindex: '-1', 'aria-hidden': 'true', onclick: excluir }, 'Excluir');
+    const caixa = h('div', { class: 'desliza' }, fundo, cartao);
+    let x0 = 0, y0 = 0, base = 0, x = 0, gesto = null;
+    const por = v => { x = v; cartao.style.transform = v ? 'translateX(' + v + 'px)' : ''; caixa.classList.toggle('aberto', v < 0); };
+    cartao.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; base = x; gesto = null; }, { passive: true });
+    cartao.addEventListener('touchmove', e => {
+      const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+      if (!gesto && Math.max(Math.abs(dx), Math.abs(dy)) > 8) gesto = Math.abs(dx) > Math.abs(dy) ? 'lado' : 'rolar';
+      if (gesto !== 'lado') return;
+      cartao.style.transition = 'none';
+      por(Math.max(-L, Math.min(0, base + dx)));
+    }, { passive: true });
+    const soltar = () => { if (gesto !== 'lado') return; cartao.style.transition = ''; por(x < -L / 2 ? -L : 0); };
+    cartao.addEventListener('touchend', soltar);
+    cartao.addEventListener('touchcancel', soltar);
+    return caixa;
+  }
   // lança os nomes de um dia; primeiro os certos, para ninguém "roubar" o lugar de outro
   function lancar(m, data, nomes) {
     db.apelidos = db.apelidos || {};
@@ -184,7 +231,8 @@
       h('b', {}, 'Quem é "' + d.nome + '" do dia ' + br(d.data) + '?'),
       h('div', { class: 'row', style: { marginTop: '8px' } },
         ...d.ids.filter(id => db.alunos[id]).map(id => btn(db.alunos[id].nome, () => { responder(d, id); re(); }, 'pri')),
-        btn('Outra pessoa', () => { responder(d); re(); })))));
+        btn('Outra pessoa', () => { responder(d); re(); }),
+        btn('Ignorar', () => { db.duvidas = db.duvidas.filter(x => x !== d); salvar(); re(); }, 'sm dng')))));
 
     const data = campo({ type: 'date', onchange: e => { if (e.target.value) { dia = e.target.value; mes = dia.slice(0, 7); re(); } } }, dia.startsWith(mes) ? dia : (dia = mes + '-01'));
     const txt = h('textarea', { rows: 5, placeholder: 'Cole a mensagem da lista, com data e nomes', style: { width: '100%', background: '#0a1028', color: 'var(--txt)', borderRadius: '10px', padding: '10px', font: 'inherit' } });
@@ -194,8 +242,12 @@
       const a = db.alunos[id], total = ate(id), n = aulas(m, id);
       const msg = 'Oi, ' + a.nome + '! Vôlei: ' + n + ' aula(s) em ' + mes.split('-').reverse().join('/') + '. Total em aberto: ' + brl(total) + '.';
       const zap = h('a', { href: 'https://wa.me/' + (a.fone ? '55' + a.fone : '') + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, 'Cobrar no WhatsApp');
-      el.appendChild(caixa(
-        linha(h('b', {}, a.nome + ' · ' + n + 'x'), h('b', { style: { color: total ? 'var(--gold)' : 'var(--green)' } }, total ? brl(total) : 'pago')),
+      const excluir = () => pedirExclusao(id, re);
+      const cartao = caixa(
+        h('div', { class: 'row sp', style: { flexWrap: 'nowrap' } },
+          h('b', { style: { marginRight: 'auto', minWidth: 0, overflowWrap: 'anywhere' } }, a.nome + ' · ' + n + 'x'),
+          h('b', { style: { color: total ? 'var(--gold)' : 'var(--green)' } }, total ? brl(total) : 'pago'),
+          h('button', { class: 'sm ghost x-nome', title: 'Excluir nome', 'aria-label': 'Excluir ' + a.nome, onclick: excluir }, '✕')),
         h('div', { class: 'sm-t mut' }, m.manual[id] !== undefined ? 'Valor definido à mão' : n ? detalhe(n, m.tabela) : 'Saldo de meses anteriores'),
         h('div', { class: 'row', style: { marginTop: '8px' } },
           total ? btn('Recebi', () => {
@@ -207,7 +259,8 @@
           total ? zap : null,
           btn('Telefone', () => { const f = prompt('Telefone com DDD:', a.fone); if (f !== null) { a.fone = f.replace(/\D/g, ''); salvar(); re(); } }),
           btn('Valor', () => { const v = prompt('Valor do mês em R$ (vazio = automático):', ''); if (v === null) return; const c = Math.round(parseFloat(v.replace(',', '.')) * 100); if (c >= 0) m.manual[id] = c; else delete m.manual[id]; salvar(); re(); }),
-          m.datas[dia] && m.datas[dia].includes(id) ? btn('Tirar do dia', () => { m.datas[dia] = m.datas[dia].filter(x => x !== id); delete m.manual[id]; salvar(); re(); }, 'sm dng') : null)));
+          m.datas[dia] && m.datas[dia].includes(id) ? btn('Tirar do dia', () => { m.datas[dia] = m.datas[dia].filter(x => x !== id); delete m.manual[id]; salvar(); re(); }, 'sm dng') : null));
+      el.appendChild(deslizavel(cartao, excluir));
     });
 
     el.appendChild(btn('Copiar lista do mês', () => (db.duvidas || []).some(d => d.data.startsWith(mes)) ? toast('Responda antes os nomes em dúvida.', true) : copiar('VÔLEI – PAGAMENTO ' + mes.split('-').reverse().join('/') + '\n\n' +
@@ -231,5 +284,5 @@
       btn('Restaurar', () => arq.click()), arq));
     if (RV.cartaoNuvem) el.appendChild(RV.cartaoNuvem());
   };
-  RV.calcular = calcular; RV.detalhe = detalhe; RV.resolver = resolver;
+  RV.calcular = calcular; RV.detalhe = detalhe; RV.resolver = resolver; RV.apagarAluno = apagar;
 })();

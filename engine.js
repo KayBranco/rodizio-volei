@@ -36,6 +36,7 @@
   const totalPoints = s => s.aces + s.atkOk + s.blocks + s.otherPts;
   const other = t => (t === 'home' ? 'away' : 'home');
   const MAX_SUBS = 6;
+  const maxTimeouts = cfg => (cfg.modality === 'areia' ? 1 : 2); // por equipe, em cada set
 
   function rules(cfg, setNo) {
     if (cfg.modality === 'areia') return { target: setNo >= 3 ? 15 : 21, switchEvery: setNo >= 3 ? 5 : 7 };
@@ -107,7 +108,7 @@
   function freshSet(cfg, setNo, firstServe) {
     const teams = {};
     ['home', 'away'].forEach(t => {
-      teams[t] = { lineup: cfg.teams[t].lineup.slice(), bench: cfg.teams[t].bench.slice(), subs: 0, subPairs: [], rotN: 0, servedFirst: t === firstServe };
+      teams[t] = { lineup: cfg.teams[t].lineup.slice(), bench: cfg.teams[t].bench.slice(), subs: 0, timeouts: 0, subPairs: [], rotN: 0, servedFirst: t === firstServe };
     });
     return {
       no: setNo, score: { home: 0, away: 0 }, serving: firstServe, firstServe,
@@ -144,6 +145,11 @@
     if (st.phase === 'over') return 'A partida já terminou.';
     if (st.phase === 'setEnd') return 'O set terminou. Inicie o próximo set.';
     const s = st.cur;
+    if (ev.type === 'timeout') {
+      if (!s.teams[ev.team]) return 'Equipe inválida.';
+      if (st.cfg.mode !== 'treino' && s.teams[ev.team].timeouts >= maxTimeouts(st.cfg)) return 'Essa equipe já usou os pedidos de tempo deste set.';
+      return null;
+    }
     if (ev.type === 'sub') {
       if (st.cfg.modality === 'areia') return 'No vôlei de areia não há substituições.';
       if (st.cfg.mode === 'treino') { /* treino: livre, sem limite */ }
@@ -203,7 +209,8 @@
     const err = validate(st, ev);
     if (err) { st.errors.push(err); return err; }
     const s = st.cur;
-    if (ev.type === 'sub') {
+    if (ev.type === 'timeout') s.teams[ev.team].timeouts++;
+    else if (ev.type === 'sub') {
       const L = s.teams[ev.team].lineup, B = s.teams[ev.team].bench;
       L[L.indexOf(ev.out)] = ev.in; B[B.indexOf(ev.in)] = ev.out;
       s.teams[ev.team].subs++; s.teams[ev.team].subPairs.push([ev.out, ev.in]);
@@ -264,6 +271,18 @@
     return out;
   }
 
+  // objetivos de treino: soma das ações da equipe
+  const GOALS = {
+    saque: { label: 'Saques certos', keys: ['serveOk', 'aces'] }, ataque: { label: 'Ataques que pontuam', keys: ['atkOk'] },
+    recepcao: { label: 'Boas recepções', keys: ['recOk'] }, bloqueio: { label: 'Bloqueios', keys: ['blocks'] }, defesa: { label: 'Defesas', keys: ['digs'] }
+  };
+  const goalValue = (st, team, k) => { const t = derive(st)[team]; return GOALS[k].keys.reduce((s, x) => s + t[x], 0); };
+  // aproveitamento: [certos, tentativas] a partir dos contadores de um atleta ou equipe
+  const rates = s => ({
+    ataque: [s.atkOk, s.atkOk + s.atkErr], saque: [s.serveOk + s.aces, s.serveOk + s.aces + s.serveErr], recepcao: [s.recOk, s.recOk + s.recErr]
+  });
+  const pct = r => (r[1] ? Math.round(r[0] / r[1] * 100) : null);
+
   function derive(st) { // totais por equipe a partir dos atletas
     const teams = { home: emptyStats(), away: emptyStats() };
     ['home', 'away'].forEach(t => {
@@ -272,7 +291,7 @@
     return teams;
   }
 
-  const api = { currentRot, nextPointInfo, SYSTEMS, ORDER, slotAfter, expectedRoles, autoLineup, checkLineup, allIds, courtLineup, ACTIONS, STAT_KEYS, MAX_SUBS, emptyStats, totalPoints, other, rules, setsToWin, rotate, initState, validate, apply, nextSet, replay, replayTrace, derive, serverId, onCourt };
+  const api = { GOALS, goalValue, rates, pct, maxTimeouts, currentRot, nextPointInfo, SYSTEMS, ORDER, slotAfter, expectedRoles, autoLineup, checkLineup, allIds, courtLineup, ACTIONS, STAT_KEYS, MAX_SUBS, emptyStats, totalPoints, other, rules, setsToWin, rotate, initState, validate, apply, nextSet, replay, replayTrace, derive, serverId, onCourt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   (root.RV = root.RV || {}).Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

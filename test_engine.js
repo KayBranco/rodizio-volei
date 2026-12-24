@@ -132,3 +132,12 @@ console.log(n+' verificações (com sistemas)',process.exitCode?'COM FALHAS':'OK
  eq(E.nextPointInfo(E.replay(cfg('quadra'),ev2)).home,'match','ponto de jogo 2x0 e 24-0');
 }
 console.log(n+' verificações (rot/ponto de set)',process.exitCode?'COM FALHAS':'OK');
+
+// tempo, objetivo e aproveitamento (acrescentado)
+const to=(team)=>({id:++id,type:'timeout',team});
+let t1=E.replay(cfg('quadra'),[to('home'),to('home'),to('home')]);ok(t1.cur.teams.home.timeouts===2&&t1.errors.length===1,'2 tempos por set na quadra');
+t1=E.replay(cfg('areia'),[to('away'),to('away')]);ok(t1.cur.teams.away.timeouts===1,'1 tempo na areia');
+t1=E.replay(cfg('quadra','treino'),[to('home'),to('home'),to('home')]);ok(t1.errors.length===0,'treino sem limite de tempo');
+t1=E.replay(cfg('quadra'),[act('home','ace','h1'),act('home','serve_ok','h1')]);ok(E.goalValue(t1,'home','saque')===2,'objetivo de saque');
+eq(E.rates(E.derive(t1).home).saque,[2,2],'saque 2 de 2');ok(E.pct([0,0])===null&&E.pct([1,3])===33,'pct');
+console.log(n+' verificações (com tempo e objetivo)'+(process.exitCode?' COM FALHAS':' OK'));

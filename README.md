@@ -18,6 +18,7 @@ Plataforma web para **treinar, jogar, gerenciar equipes e aprender** os sistemas
 - **Presença**: cole a mensagem da lista (data e nomes). Apelidos e grafias parecidas são reconhecidos e, na dúvida, o app pergunta quem é.
 - **Cobrança**: calcula a combinação mais barata de aula avulsa e planos (preços editáveis), controla o que foi pago e o que está em aberto e abre a cobrança no WhatsApp.
 - **Fechamento**: copia a lista do mês.
+- **Excluir nomes**: toque no ✕ do cartão (no celular, também dá para arrastar para o lado). Se o nome tiver registros em outros meses, dá para tirar só do mês atual ou apagar de vez. Nomes em dúvida podem ser ignorados.
 - **Backup**: exporte e restaure o cofrinho em um arquivo. O backup geral da tela inicial é separado.
 
 ---
@@ -58,6 +59,16 @@ Configuração (uma vez):
 - Opcional, ligado pelo treinador na tela do cofrinho. Guarda até 60 cópias por licença (no máximo uma por dia, de até 500 KB cada).
 - O SQL está em `supabase/nuvem.sql`.
 - Política de privacidade e termos: `privacidade.html`.
+
+---
+
+## Recursos de jogo, treino e estatísticas
+
+- **Jogo:** pedido de tempo (2 por set na quadra, 1 na areia) com contagem de 30 s, e modo rápido com os botões mais usados.
+- **Treino:** funciona com uma equipe só e permite definir um objetivo (ex.: 20 saques certos).
+- **Atletas:** ficha com aproveitamento, pontos fortes e evolução, busca por nome e importação dos alunos do cofrinho.
+- **Estatísticas:** cartões com aproveitamento em % e comparação entre períodos por média.
+- **Tutorial:** sistemas 5-1, 4-2, 6-2, 6-0 e areia.
 
 ---
 
