@@ -151,3 +151,5 @@ button.pri.dng{background:#b91c1c;border-color:#b91c1c;color:#fff}
 .li:has(.li-acoes){flex-wrap:wrap}
 .li:has(.li-acoes)>.grow{min-width:180px}
 .li-acoes{display:flex;gap:8px;margin-left:auto}
+.jog{margin-bottom:10px}
+.jog .bar{margin:4px 0}

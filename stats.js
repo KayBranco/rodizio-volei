@@ -102,6 +102,34 @@
   const title = m => m.snapshot.teams.home.name + ' × ' + m.snapshot.teams.away.name;
 
   /* ============ RESUMO ============ */
+  // cartão visual de uma equipe: números, aproveitamento e quem participou; a tabela fica recolhida
+  function resumoEquipe(m, st, t) {
+    const snap = m.snapshot, ids = E.allIds(m.cfg, t), tot = E.derive(st)[t], info = snap.teams[t];
+    const fez = s => E.STAT_KEYS.some(k => s[k] > 0);
+    const ativos = ids.filter(id => fez(st.stats[id])).sort((x, y) => E.totalPoints(st.stats[y]) - E.totalPoints(st.stats[x]));
+    const parados = ids.filter(id => !fez(st.stats[id]));
+    const max = Math.max(1, ...ativos.map(id => E.totalPoints(st.stats[id])));
+    const cartao = h('div', { class: 'card', style: { marginTop: '12px', borderLeft: '6px solid ' + info.color } }, h('h3', { style: { color: info.color } }, info.name));
+    if (!ativos.length) {
+      cartao.appendChild(h('div', { class: 'sm-t mut' }, 'Nenhuma ação de atleta registrada.'));
+      return cartao;
+    }
+    const jogador = id => {
+      const s = st.stats[id], p = snap.players[id], pts = E.totalPoints(s);
+      const feitos = [[s.aces, 'ace', 'aces'], [s.atkOk, 'ataque', 'ataques'], [s.blocks, 'bloqueio', 'bloqueios'], [s.digs, 'defesa', 'defesas'], [s.assists, 'assist.', 'assist.']]
+        .filter(x => x[0]).map(([n, um, varios]) => n + ' ' + (n === 1 ? um : varios)).join(' · ');
+      return h('div', { class: 'jog' },
+        h('div', { class: 'row sp' }, h('span', {}, '#' + p.number + ' ' + p.name), h('b', {}, pts + (pts === 1 ? ' ponto' : ' pontos'))),
+        barra(pts / max * 100), feitos ? h('div', { class: 'sm-t mut' }, feitos) : null);
+    };
+    cartao.append(acoes(tot), medidores(tot), h('h4', { style: { margin: '14px 0 8px' } }, 'Atletas'), ...ativos.map(jogador));
+    if (parados.length) cartao.appendChild(h('div', { class: 'sm-t mut' }, 'Sem ações: ' + parados.map(id => snap.players[id].name).join(', ')));
+    const tb = tabela([h('th', {}, 'Atleta'), th()], ids.map(id => h('tr', {}, h('td', {}, '#' + snap.players[id].number + ' ' + snap.players[id].name), statCells(st.stats[id])))
+      .concat(h('tr', { style: { fontWeight: 800 } }, h('td', {}, 'Equipe'), statCells(tot))));
+    tb.className = 'scroll'; // já está dentro de um cartão
+    cartao.appendChild(tb);
+    return cartao;
+  }
   RV.Screens.summary = function (root, p) {
     const m = D.find('matches', p.id);
     if (!m) return root.appendChild(h('div', { class: 'empty' }, 'Registro não encontrado.'));
@@ -120,11 +148,7 @@
         h('button', { class: 'sm dng', onclick: () => confirmBox('Excluir este registro e suas estatísticas?', 'Excluir', () => { D.remove('matches', m.id); toast('Registro excluído.'); RV.go('estatisticas'); }) }, 'Excluir registro'))));
     ['home', 'away'].forEach(t => {
       if (m.cfg.teams[t].anon) return root.appendChild(h('div', { class: 'card', style: { marginTop: '12px' } }, h('h3', { style: { color: snap.teams[t].color } }, snap.teams[t].name), h('div', { class: 'sm-t mut' }, 'Adversário sem cadastro: só o placar foi registrado.')));
-      const ids = E.allIds(m.cfg, t), tot = E.derive(st)[t];
-      root.appendChild(h('div', { class: 'card', style: { marginTop: '12px' } }, h('h3', { style: { color: snap.teams[t].color } }, snap.teams[t].name),
-        medidores(tot), h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', {}, 'Atleta'), th())),
-          h('tbody', {}, ids.map(id => h('tr', {}, h('td', {}, '#' + snap.players[id].number + ' ' + snap.players[id].name), statCells(st.stats[id]))),
-            h('tr', { style: { fontWeight: 800 } }, h('td', {}, 'Equipe'), statCells(tot)))))));
+      root.appendChild(resumoEquipe(m, st, t));
     });
     const hist = h('div', { class: 'evlist', style: { maxHeight: 'none' } });
     m.events.forEach((ev, i) => {
